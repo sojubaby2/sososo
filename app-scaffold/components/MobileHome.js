@@ -12,9 +12,19 @@
 //     ③ 속보 목록 — 스크롤만 하면 계속 이어서 보임. 카드마다 관련주(누르면 차트)·관심·공유·원문
 //   예전 숏폼 화면(components/MobileShorts.js)은 지우지 않았습니다 — lib/mobileLayout.js에서 "shorts"로 바꾸면 되돌아갑니다.
 
+// [2026-11-30 전면 개편] 재성님: "모바일 화면이 아무리봐도 불편해 뉴스도 눈에 잘 안들어오고 — 아예 혁신적으로 싹 바꿔야될거같아"
+//   → 시안 3개 중 "A. 속보 전광판"으로 결정 + "최상단에 시장 전체 흐름을 볼 수 있는 걸 추가".
+//   이제(위에서부터):
+//     ① 시장 흐름 — 오늘 한 문장 + 코스피·코스닥·나스닥 + 지금 강한 테마·약한 테마 (누르면 시장 탭)
+//     ② 거르기 단추 3개 — 전체 속보 / 내 관심종목 / 급등 뉴스
+//     ③ 속보 줄 — 왼쪽에 시각, 오른쪽에 굵은 제목과 관련주(등락률). 한 화면에 5~6건.
+//        제목을 누르면 요약·관련주 전부·관심 담기·공유·원문이 펼쳐집니다(평소엔 접어서 화면을 가볍게).
+//   뺀 것: 바로가기 4칸·테마 칩 줄(아래 탭 "시장"·"브리핑"·"전체"에 같은 길이 있어 첫 화면에서는 뺌).
+//          코드(QuickTiles·ThemeChips)는 지우지 않고 남겨 뒀습니다.
+
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
-import { Sunrise, BarChart3, Crown, Ticket, ChevronRight, Star, Share2, ExternalLink, AlertTriangle, ChevronDown } from "lucide-react";
+import { Sunrise, BarChart3, Crown, Ticket, ChevronRight, Star, Share2, ExternalLink, AlertTriangle, ChevronDown, X } from "lucide-react";
 import { openStockChart } from "../lib/openStockChart";
 import { useWatchlist } from "../lib/watchlist";
 import { useNavBadges } from "./Header";
@@ -23,7 +33,7 @@ import { useAthBreakouts } from "./AthBreakoutPanel";
 import { FRESH_MINUTES, HOT_TAGS, agoText, isNum, minutesAgo, pct, splitTags, themeStats, todaysOf, tone, useNow, kstParts, hhmm } from "./MobileFeed";
 
 const PAGE = 25; // 처음에 보여 줄 속보 수(더 보기로 25개씩)
-const AD_AFTER = [3, 12]; // 이 번째 카드 다음에 광고(최대 2개)
+const AD_AFTER = [5, 16]; // 이 번째 카드 다음에 광고(최대 2개)
 const CHIP_COUNT = 10;
 const SITE_URL = "https://newsmeme.co.kr/";
 
@@ -135,19 +145,89 @@ function ThemeChips({ items, active, onPick }) {
   );
 }
 
-// ③ 속보 카드 하나
-function FeedCard({ n, now, isNew, watched, onWatch }) {
+// ① 시장 흐름 — 맨 위 검은 칸
+//   brief: 홈 화면이 만든 "오늘 한 문장"(lib/todayBrief.js) / worldIndices: 세계 지수(/api/world-indices)
+const PULSE_KEYS = ["kr", "kq", "us-nasdaq"];
+const PULSE_NAMES = { kr: "코스피", kq: "코스닥", "us-nasdaq": "나스닥" };
+function MarketPulse({ brief, worldIndices, items, onOpenMarket, onPickTheme }) {
+  const d = brief?.domestic;
+  const idx = useMemo(() => {
+    const all = Array.isArray(worldIndices?.items) ? worldIndices.items : [];
+    return PULSE_KEYS.map((k) => all.find((it) => it.key === k)).filter(Boolean);
+  }, [worldIndices]);
+  // 오늘 속보에 2건 이상 나온 테마 가운데 평균 등락률이 가장 높은 둘·가장 낮은 하나
+  const { strong, weak } = useMemo(() => {
+    const rows = themeStats(todaysOf(items)).filter((r) => isNum(r.avg) && r.count >= 2);
+    const byAvg = [...rows].sort((a, b) => b.avg - a.avg);
+    const strong = byAvg.filter((r) => r.avg > 0).slice(0, 2);
+    const last = byAvg[byAvg.length - 1];
+    const weak = last && last.avg < 0 && !strong.includes(last) ? last : null;
+    return { strong, weak };
+  }, [items]);
+  if (!d?.lead && !idx.length && !strong.length) return null;
+  return (
+    <section className="mh2-pulse" aria-label="시장 흐름">
+      <button type="button" className="mh2-pulse-main" onClick={onOpenMarket}>
+        <span className="mh2-pulse-top">
+          <span className="mh2-pulse-lbl">{d?.label || "시장 흐름"}</span>
+          <span className="mh2-pulse-go">
+            시장 자세히 <ChevronRight size={14} aria-hidden="true" />
+          </span>
+        </span>
+        {d?.lead && (
+          <span className="mh2-pulse-lead">
+            {d.lead.before}
+            <b>{d.lead.highlight}</b>
+            {d.lead.after}
+          </span>
+        )}
+        {idx.length > 0 && (
+          <span className="mh2-pulse-idx">
+            {idx.map((it) => (
+              <span key={it.key} className="mh2-ix">
+                <small>{PULSE_NAMES[it.key]}</small>
+                <b>{isNum(it.close) ? it.close.toLocaleString("ko-KR", { maximumFractionDigits: 0 }) : "—"}</b>
+                <em className={tone(it.changePct)}>{isNum(it.changePct) ? pct(it.changePct) : ""}</em>
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+      {(strong.length > 0 || weak) && (
+        <div className="mh2-pulse-themes">
+          {strong.length > 0 && <span className="mh2-pt-lbl up">강한 테마</span>}
+          {strong.map((r) => (
+            <button key={r.theme} type="button" className="mh2-pt" onClick={() => onPickTheme(r.theme)}>
+              {r.theme} <em className="up">{pct(r.avg)}</em>
+            </button>
+          ))}
+          {weak && <span className="mh2-pt-lbl down">약한 테마</span>}
+          {weak && (
+            <button type="button" className="mh2-pt" onClick={() => onPickTheme(weak.theme)}>
+              {weak.theme} <em className="down">{pct(weak.avg)}</em>
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ③ 속보 한 줄 — 왼쪽 시각 / 오른쪽 제목·관련주. 제목을 누르면 자세한 내용이 펼쳐짐
+const ROW_CHIPS = 3; // 접혀 있을 때 보여 줄 관련주 수
+function FeedRow({ n, now, isNew, watched, onWatch }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const m = minutesAgo(n.ts, now);
   const fresh = m !== null && m < FRESH_MINUTES;
   const { tags: rawTags, text } = splitTags(n.headline);
-  const tags = fresh ? rawTags.filter((t) => t !== "속보") : rawTags;
-  const hot = fresh || rawTags.some((t) => HOT_TAGS.has(t));
+  const tags = rawTags.filter((t) => t !== "속보");
   const stocks = n.stocks || [];
   const s0 = stocks[0];
   const p = kstParts(n.ts);
   const hasSum = n.summary && n.summary !== n.headline;
+  const shown = open ? stocks.slice(0, 8) : stocks.slice(0, ROW_CHIPS);
+  const more = stocks.length - shown.length;
 
   async function share() {
     const names = stocks.slice(0, 3).map((s) => s.name).join(", ");
@@ -166,115 +246,150 @@ function FeedCard({ n, now, isNew, watched, onWatch }) {
   }
 
   return (
-    <article className={`mh-card ${hot ? "hot" : ""} ${isNew ? "is-new" : ""}`}>
-      <div className="mh-meta">
-        {isNew && <span className="mh-new">NEW</span>}
-        {fresh && <span className="mh-brk">속보</span>}
-        {tags.map((t) => (
-          <span key={t} className={`mh-tag ${HOT_TAGS.has(t) ? "hot" : ""}`}>
-            {t}
-          </span>
-        ))}
-        {n.theme && <span className="mh-theme">{n.theme}</span>}
-        <span className="mh-time">
-          {agoText(m)}
-          {p ? ` · ${hhmm(p)}` : ""}
-        </span>
+    <article className={`mh2-row ${fresh ? "fresh" : ""} ${isNew ? "is-new" : ""} ${open ? "open" : ""}`}>
+      <div className="mh2-when">
+        <b>{p ? hhmm(p) : ""}</b>
+        {fresh ? <span className="mh2-now">{m < 1 ? "방금" : `${m}분 전`}</span> : <small>{agoText(m)}</small>}
       </div>
-
-      <h3 className="mh-title" onClick={() => hasSum && setOpen((v) => !v)}>
-        {text}
-      </h3>
-      {hasSum && (
-        <button type="button" className={`mh-sum ${open ? "open" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <span>{n.summary}</span>
-          {!open && <ChevronDown size={14} aria-hidden="true" />}
-        </button>
-      )}
-
-      {stocks.length > 0 && (
-        <div className="mh-stocks" aria-label="관련주 — 누르면 차트">
-          {stocks.slice(0, 6).map((s) => (
-            <button
-              key={s.code}
-              type="button"
-              className={`mh-stock ${tone(s.change)}`}
-              onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })}
-              title={`${s.name} 차트 보기`}
-            >
-              {s.catalyst && <AlertTriangle size={12} aria-label="악재" />}
-              <b>{s.name}</b>
-              <LivePct value={s.change} pending={s.pending} empty="—" />
-            </button>
+      <div className="mh2-body">
+        <button type="button" className="mh2-title" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {tags.map((t) => (
+            <span key={t} className={`mh2-tag ${HOT_TAGS.has(t) ? "hot" : ""}`}>
+              {t}
+            </span>
           ))}
-        </div>
-      )}
-      {s0?.reason && <p className="mh-why">왜 이 종목? {s0.reason}</p>}
-
-      <div className="mh-acts">
-        {s0 && (
-          <button type="button" className={`mh-act ${watched ? "on" : ""}`} onClick={() => onWatch(s0)} aria-pressed={watched}>
-            <Star size={15} fill={watched ? "currentColor" : "none"} /> {watched ? "관심 담김" : `${s0.name} 관심`}
-          </button>
-        )}
-        <span className="mh-act-gap" />
-        <button type="button" className="mh-act icon" onClick={share} aria-label="이 속보 공유하기">
-          <Share2 size={15} />
-          {copied && <span>복사됨</span>}
+          {text}
         </button>
-        {n.link && (
-          <a className="mh-act icon" href={n.link} target="_blank" rel="noopener noreferrer" aria-label="원문 기사 보기">
-            <ExternalLink size={15} /> 원문
-          </a>
+
+        {open && hasSum && <p className="mh2-sum">{n.summary}</p>}
+
+        {(shown.length > 0 || n.theme) && (
+          <div className="mh2-chips" aria-label="관련주 — 누르면 차트">
+            {shown.map((s) => (
+              <button
+                key={s.code}
+                type="button"
+                className={`mh2-chip ${tone(s.change)}`}
+                onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })}
+                title={`${s.name} 차트 보기`}
+              >
+                {s.catalyst && <AlertTriangle size={12} aria-label="악재" />}
+                <b>{s.name}</b>
+                <LivePct value={s.change} pending={s.pending} empty="—" />
+              </button>
+            ))}
+            {more > 0 && (
+              <button type="button" className="mh2-chip more" onClick={() => setOpen(true)}>
+                +{more}
+              </button>
+            )}
+            {n.theme && <span className="mh2-theme">{n.theme}</span>}
+          </div>
+        )}
+
+        {open && s0?.reason && <p className="mh2-why">왜 이 종목? {s0.reason}</p>}
+        {open && (
+          <div className="mh2-acts">
+            {s0 && (
+              <button type="button" className={`mh2-act ${watched ? "on" : ""}`} onClick={() => onWatch(s0)} aria-pressed={watched}>
+                <Star size={15} fill={watched ? "currentColor" : "none"} /> {watched ? "관심 담김" : `${s0.name} 관심`}
+              </button>
+            )}
+            <span className="mh2-act-gap" />
+            <button type="button" className="mh2-act" onClick={share} aria-label="이 속보 공유하기">
+              <Share2 size={15} /> {copied ? "복사됨" : "공유"}
+            </button>
+            {n.link && (
+              <a className="mh2-act" href={n.link} target="_blank" rel="noopener noreferrer" aria-label="원문 기사 보기">
+                <ExternalLink size={15} /> 원문
+              </a>
+            )}
+          </div>
         )}
       </div>
     </article>
   );
 }
 
+const SURGE_PCT = 5; // "급등 뉴스" = 관련주 가운데 +5% 이상인 종목이 있는 속보
+
 // 휴대폰 속보 탭 전체
 //   filter / onFilter: 홈 화면(app/HomeClient.js)이 가진 테마 거르기 상태(시장 탭 테마 레이더에서 넘어올 때도 씀)
-export default function MobileHome({ items, newIds, filter, onFilter, onOpenMarket, ad = null }) {
+export default function MobileHome({ items, newIds, filter, onFilter, onOpenMarket, brief = null, worldIndices = null, ad = null }) {
   const now = useNow();
   const watch = useWatchlist();
   const [limit, setLimit] = useState(PAGE);
+  const [mode, setMode] = useState("all"); // all | watch | surge
   const activeTheme = filter?.kind === "theme" ? filter.value : null;
-  const list = useMemo(() => {
-    if (!filter) return items;
-    if (filter.kind === "theme") return items.filter((n) => n.themes?.includes(filter.value) || n.theme === filter.value);
-    return items.filter((n) => n.stocks?.some((s) => s.name === filter.value));
-  }, [items, filter]);
   const watchedCodes = useMemo(() => new Set(watch.list.map((s) => s.code)), [watch.list]);
+  const list = useMemo(() => {
+    let out = items;
+    if (filter) {
+      out =
+        filter.kind === "theme"
+          ? out.filter((n) => n.themes?.includes(filter.value) || n.theme === filter.value)
+          : out.filter((n) => n.stocks?.some((s) => s.name === filter.value));
+    }
+    if (mode === "watch") out = out.filter((n) => n.stocks?.some((s) => watchedCodes.has(s.code)));
+    if (mode === "surge") out = out.filter((n) => n.stocks?.some((s) => isNum(s.change) && s.change >= SURGE_PCT));
+    return out;
+  }, [items, filter, mode, watchedCodes]);
 
   function pick(theme) {
     onFilter(theme ? { kind: "theme", value: theme } : null);
     setLimit(PAGE);
   }
+  function pickMode(next) {
+    setMode(next);
+    setLimit(PAGE);
+  }
+
+  const MODES = [
+    { key: "all", label: "전체 속보" },
+    { key: "watch", label: `내 관심종목${watch.list.length ? ` ${watch.list.length}` : ""}` },
+    { key: "surge", label: "급등 뉴스" },
+  ];
+  const emptyText = filter
+    ? "이 테마의 속보가 아직 없어요."
+    : mode === "watch"
+    ? watch.list.length
+      ? "관심종목과 관련된 속보가 아직 없어요."
+      : "관심종목이 없어요. 속보 제목을 눌러 펼친 뒤 ☆ 관심을 눌러 담아 보세요."
+    : mode === "surge"
+    ? `관련주가 +${SURGE_PCT}% 넘게 오른 속보가 아직 없어요.`
+    : "아직 들어온 속보가 없어요. 새 속보가 오면 여기에 바로 쌓여요.";
 
   return (
-    <div className="mh m-only">
-      <QuickTiles onOpenMarket={onOpenMarket} />
-      <ThemeChips items={items} active={activeTheme} onPick={pick} />
+    <div className="mh mh2 m-only">
+      <MarketPulse brief={brief} worldIndices={worldIndices} items={items} onOpenMarket={onOpenMarket} onPickTheme={pick} />
 
-      <div className="mh-sec-head mh-feed-head">
-        <h2>
-          <span className="live-dot" /> {activeTheme ? `${activeTheme} 속보` : filter ? `${filter.value} 속보` : "실시간 속보"}
-        </h2>
-        <span className="mono">{list.length}건</span>
+      <div className="mh2-bar">
+        <div className="mh2-pills" role="tablist" aria-label="속보 거르기">
+          {MODES.map((t) => (
+            <button key={t.key} type="button" role="tab" aria-selected={mode === t.key} className={`mh2-pill ${mode === t.key ? "on" : ""}`} onClick={() => pickMode(t.key)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
         {filter && (
-          <button type="button" className="mh-clear" onClick={() => pick(null)}>
-            전체 보기 ✕
-          </button>
+          <div className="mh2-filter">
+            <span>
+              <b>{filter.value}</b> 속보만 보는 중 · {list.length}건
+            </span>
+            <button type="button" onClick={() => pick(null)}>
+              전체 보기 <X size={14} aria-hidden="true" />
+            </button>
+          </div>
         )}
       </div>
 
       {list.length === 0 ? (
-        <p className="mh-empty">{filter ? "이 테마의 속보가 아직 없어요." : "아직 들어온 속보가 없어요. 새 속보가 오면 여기에 바로 쌓여요."}</p>
+        <p className="mh-empty">{emptyText}</p>
       ) : (
-        <div className="mh-list">
+        <div className="mh2-list">
           {list.slice(0, limit).map((n, i) => (
             <Fragment key={n.id}>
-              <FeedCard
+              <FeedRow
                 n={n}
                 now={now}
                 isNew={newIds?.has(n.id)}

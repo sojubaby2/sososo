@@ -1254,6 +1254,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             filter={shortsFilter}
             onFilter={setShortsFilter}
             onOpenMarket={() => switchTab("market")}
+            brief={brief}
+            worldIndices={worldIndices}
             ad={<AdSlot kind="inFeed" className="ad-in-feed" />}
           />
         ) : MOBILE_FEED === "chat" ? (
