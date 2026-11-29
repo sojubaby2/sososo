@@ -61,6 +61,12 @@ export default {
       //   이미 만들어진 날은 첫 호출에서 바로 "이미 완성"으로 끝나므로 하는 일이 없습니다.
       //   새 예약을 늘린 게 아니라 원래 돌던 매시 15분 실행에 얹은 것이라 추가 요금이 없습니다.
       ctx.waitUntil(retryMarketClose(env, ctx));
+      // [2026-11-27 추가] 실적 캘린더 자료를 매시간 뒤에서 미리 받아 둠 — 재성님: "실적캘린더 누르면 왜케 느려"
+      //   방문자가 들어왔을 때 새로 받느라 기다리게 하지 않으려고, 받는 일을 여기로 옮겼습니다(lib/earnings.js).
+      //   원래 돌던 매시 15분 실행에 얹은 것이라 추가 요금이 없습니다.
+      ctx.waitUntil(
+        handler.fetch(new Request("https://newsmeme.co.kr/api/earnings?refresh=1"), env, ctx).then((r) => r.text()).catch(() => null)
+      );
       return;
     }
     const secret = encodeURIComponent(env.CRON_SECRET || "");

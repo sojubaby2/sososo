@@ -15,7 +15,7 @@
 
 import { getRedis } from "./redis";
 import { memo } from "./memoCache";
-import { dartGet, fetchList, mapLimit, kstTodayIso } from "./disclosures";
+import { fetchList, mapLimit, kstTodayIso } from "./disclosures";
 
 const FRESH_MS = 60 * 60 * 1000; // 1시간
 const LAST_GOOD_KEY = "earnings:last-good:v1";
@@ -108,18 +108,26 @@ async function collect() {
   const rows = [...byCode.values()];
   if (!rows.length) return { updatedAt: new Date().toISOString(), today, season, items: [] };
 
-  // ② 숫자 — 다중회사 주요계정(한 번에 100개 회사까지)
+  // ② 숫자 — 다중회사 주요계정
+  // [2026-11-27 고침] 재성님: "정말 다 0곳이야?" — 490곳이 발표했는데 영업이익 숫자가 한 곳도 안 들어와 있었습니다.
+  //   3분기 보고서는 11월 중순에 다 제출됐으므로 0곳은 틀린 값 = 숫자 받는 호출이 통째로 실패하고 있었음.
+  //   → 한 번에 100개씩 8초 안에 받던 것을 50개씩·20초·실패하면 한 번 더로 바꾸고,
+  //     어떤 답이 왔는지(accDebug)를 자료에 같이 남겨 원인을 바로 볼 수 있게 했습니다.
   const chunks = [];
-  for (let i = 0; i < rows.length; i += 100) chunks.push(rows.slice(i, i + 100));
-  const parts = await mapLimit(chunks, 3, async (chunk) => {
-    const j = await dartGet(
-      "fnlttMultiAcnt.json",
-      { corp_code: chunk.map((r) => r.corpCode).join(","), bsns_year: String(season.year), reprt_code: season.reprt },
-      3600
-    );
-    return j?.status === "000" ? parseAccounts(j.list) : {};
+  for (let i = 0; i < rows.length; i += 50) chunks.push(rows.slice(i, i + 50));
+  const debug = { chunks: chunks.length, ok: 0, statuses: {} };
+  const parts = await mapLimit(chunks, 2, async (chunk) => {
+    const params = { corp_code: chunk.map((r) => r.corpCode).join(","), bsns_year: String(season.year), reprt_code: season.reprt };
+    let j = await accountsGet(params);
+    if (!j || (j.status !== "000" && j.status !== "013")) j = await accountsGet(params); // 한 번 더
+    const st = j ? `${j.status}${j.status === "000" ? "" : `:${String(j.message || "").slice(0, 40)}`}` : "no-answer";
+    debug.statuses[st] = (debug.statuses[st] || 0) + 1;
+    if (j?.status !== "000") return {};
+    debug.ok += 1;
+    return parseAccounts(j.list);
   });
   const acc = Object.assign({}, ...parts);
+  debug.withNumbers = Object.keys(acc).length;
 
   const items = rows
     .map((r) => {
@@ -128,8 +136,28 @@ async function collect() {
     })
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.name.localeCompare(b.name, "ko")));
 
-  return { updatedAt: new Date().toISOString(), today, season, items };
+  return { updatedAt: new Date().toISOString(), today, season, items, accDebug: debug };
 }
+
+// 숫자 받는 호출만 따로 — 회사 50곳 분량이라 답이 크고 느려서 기다리는 시간을 넉넉히(20초)
+async function accountsGet(params) {
+  const key = process.env.DART_API_KEY;
+  if (!key) return { status: "no-key", message: "DART_API_KEY 없음" };
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const qs = new URLSearchParams({ crtfc_key: key, ...params });
+    const res = await fetch(`https://opendart.fss.or.kr/api/fnlttMultiAcnt.json?${qs}`, { signal: ctl.signal, cache: "no-store" });
+    if (!res.ok) return { status: `http-${res.status}`, message: "" };
+    return await res.json();
+  } catch (e) {
+    return { status: "error", message: String(e?.name || e).slice(0, 30) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+const hasNumbers = (d) => Boolean(d && Array.isArray(d.items) && d.items.some((it) => it.op || it.rev));
 
 const hasData = (d) => Boolean(d && Array.isArray(d.items) && d.items.length);
 
@@ -151,11 +179,18 @@ async function fromVercel() {
 
 // [2026-11-17 변경] 같은 서버 조각 안에서는 5분 동안 결과를 기억(자료가 비어 있는 결과도) —
 //   실적 자료를 못 받는 날에 부를 때마다 8초씩 다시 시도하던 것을 막음.
-export function getEarningsData() {
-  return memo("earnings-data", 5 * 60 * 1000, getEarningsDataFresh);
+// [2026-11-27 변경] 재성님: "실적캘린더 누르면 왜케 느려" —
+//   원인: 저장해 둔 자료가 1시간을 넘기면, 그 뒤 처음 들어온 사람이 DART에서 새 자료를 다 받을 때까지(10초 이상) 기다렸습니다.
+//   → 방문자는 저장해 둔 자료를 "항상 바로" 받습니다. 새 자료 받기는 매시 15분 예약 실행(custom-worker.js)이
+//     /api/earnings?refresh=1 로 뒤에서 따로 합니다. 저장본이 아예 없을 때만(처음 한 번) 기다립니다.
+export function getEarningsData(opts = {}) {
+  if (opts.refresh) return getEarningsDataFresh(true);
+  return memo("earnings-data", 5 * 60 * 1000, () => getEarningsDataFresh(false));
 }
 
-async function getEarningsDataFresh() {
+const STALE_MARK_MS = 3 * 60 * 60 * 1000; // 3시간 넘게 못 바꿨으면 "오래된 자료" 표시
+
+async function getEarningsDataFresh(refresh) {
   const redis = getRedis();
   let last = null;
   if (redis) {
@@ -167,17 +202,28 @@ async function getEarningsDataFresh() {
     }
   }
   const savedMs = last?.savedAt ? Date.parse(last.savedAt) : NaN;
-  if (hasData(last) && Date.now() - savedMs < FRESH_MS) return last;
+  const age = Date.now() - savedMs;
+  // 예약 실행이 불러도, 받은 지 20분이 안 됐으면 다시 받지 않음(누가 주소를 여러 번 불러도 DART를 괴롭히지 않게)
+  if (hasData(last) && age < (refresh ? 20 * 60 * 1000 : FRESH_MS)) return last;
+  // 방문자: 저장본이 있으면 오래됐어도 바로 돌려줌 — 새로 받기는 예약 실행 몫
+  if (hasData(last) && !refresh) return age > STALE_MARK_MS ? { ...last, stale: true } : last;
 
   let fresh = await fromVercel();
-  if (!fresh) {
+  // Vercel 쪽 답에 숫자가 없으면(또는 답이 없으면) 여기서 직접 받아 보고, 숫자가 있는 쪽을 씀
+  if (!hasNumbers(fresh)) {
     try {
-      fresh = await collect();
+      const mine = await collect();
+      if (hasData(mine) && (hasNumbers(mine) || !hasData(fresh))) fresh = mine;
     } catch {
-      fresh = null;
+      // fresh 그대로
     }
   }
   if (hasData(fresh)) {
+    // 이번에 숫자를 못 받았는데 지난번 저장본에는 숫자가 있으면, 그 숫자는 버리지 않고 이어 씀
+    if (!hasNumbers(fresh) && hasNumbers(last)) {
+      const old = new Map(last.items.map((it) => [it.code, it]));
+      fresh = { ...fresh, items: fresh.items.map((it) => { const o = old.get(it.code); return o ? { ...it, rev: o.rev, op: o.op, ni: o.ni } : it; }) };
+    }
     fresh = { ...fresh, savedAt: new Date().toISOString() };
     if (redis) await redis.set(LAST_GOOD_KEY, fresh, { ex: 14 * 86400 }).catch(() => {});
     return fresh;
