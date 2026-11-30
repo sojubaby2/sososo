@@ -149,8 +149,34 @@ function ThemeChips({ items, active, onPick }) {
 //   brief: 홈 화면이 만든 "오늘 한 문장"(lib/todayBrief.js) / worldIndices: 세계 지수(/api/world-indices)
 const PULSE_KEYS = ["kr", "kq", "us-nasdaq"];
 const PULSE_NAMES = { kr: "코스피", kq: "코스닥", "us-nasdaq": "나스닥" };
-function MarketPulse({ brief, worldIndices, items, onOpenMarket, onPickTheme }) {
+// [2026-11-30 변경] 재성님: "상단에 '한국을 움직인 건…' 대신 '현재 속보 발행량이 많은 테마는 로봇입니다' 식으로 실시간 반영"
+//   → 맨 위 한 문장을 "지금 속보가 가장 많이 나오는 테마"로 바꿨습니다.
+//     최근 1시간 속보를 세고(1시간 안에 테마 속보가 3건이 안 되면 오늘 전체로), 속보가 새로 들어올 때마다 바로 다시 셉니다.
+const HOT_WINDOW_MIN = 60;
+function hottestTheme(items, now) {
+  const recent = items.filter((n) => {
+    const m = minutesAgo(n.ts, now);
+    return m !== null && m <= HOT_WINDOW_MIN;
+  });
+  const pickTop = (list) => themeStats(list)[0] || null; // themeStats는 속보 수 많은 순으로 줌
+  let scope = "최근 1시간";
+  let pool = recent;
+  let top = pickTop(recent);
+  if (!top || top.count < 3) {
+    scope = "오늘";
+    pool = todaysOf(items);
+    top = pickTop(pool);
+  }
+  if (!top) return null;
+  return { ...top, scope, total: pool.length };
+}
+
+function MarketPulse({ brief, worldIndices, items, now, onOpenMarket, onPickTheme }) {
   const d = brief?.domestic;
+  // 1분 단위로만 다시 세도록(now는 자주 바뀜) 분 단위 값에 묶어 둠
+  const nowMin = Math.floor(new Date(now).getTime() / 60000);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const hot = useMemo(() => hottestTheme(items, now), [items, nowMin]);
   const idx = useMemo(() => {
     const all = Array.isArray(worldIndices?.items) ? worldIndices.items : [];
     return PULSE_KEYS.map((k) => all.find((it) => it.key === k)).filter(Boolean);
@@ -164,22 +190,36 @@ function MarketPulse({ brief, worldIndices, items, onOpenMarket, onPickTheme }) 
     const weak = last && last.avg < 0 && !strong.includes(last) ? last : null;
     return { strong, weak };
   }, [items]);
-  if (!d?.lead && !idx.length && !strong.length) return null;
+  if (!hot && !d?.lead && !idx.length && !strong.length) return null;
   return (
     <section className="mh2-pulse" aria-label="시장 흐름">
       <button type="button" className="mh2-pulse-main" onClick={onOpenMarket}>
         <span className="mh2-pulse-top">
-          <span className="mh2-pulse-lbl">{d?.label || "시장 흐름"}</span>
+          <span className="mh2-pulse-lbl">
+            <i className="mh2-live" aria-hidden="true" /> {hot ? "지금 속보 흐름" : d?.label || "시장 흐름"}
+          </span>
           <span className="mh2-pulse-go">
             시장 자세히 <ChevronRight size={14} aria-hidden="true" />
           </span>
         </span>
-        {d?.lead && (
-          <span className="mh2-pulse-lead">
-            {d.lead.before}
-            <b>{d.lead.highlight}</b>
-            {d.lead.after}
-          </span>
+        {hot ? (
+          <>
+            <span className="mh2-pulse-lead">
+              지금 속보가 가장 많은 테마는 <b>{hot.theme}</b>
+              {isNum(hot.avg) && <em className={tone(hot.avg)}> {pct(hot.avg)}</em>}
+            </span>
+            <span className="mh2-pulse-sub">
+              {hot.scope} 속보 {hot.total}건 중 {hot.count}건
+            </span>
+          </>
+        ) : (
+          d?.lead && (
+            <span className="mh2-pulse-lead">
+              {d.lead.before}
+              <b>{d.lead.highlight}</b>
+              {d.lead.after}
+            </span>
+          )
         )}
         {idx.length > 0 && (
           <span className="mh2-pulse-idx">
@@ -361,7 +401,7 @@ export default function MobileHome({ items, newIds, filter, onFilter, onOpenMark
 
   return (
     <div className="mh mh2 m-only">
-      <MarketPulse brief={brief} worldIndices={worldIndices} items={items} onOpenMarket={onOpenMarket} onPickTheme={pick} />
+      <MarketPulse brief={brief} worldIndices={worldIndices} items={items} now={now} onOpenMarket={onOpenMarket} onPickTheme={pick} />
 
       <div className="mh2-bar">
         <div className="mh2-pills" role="tablist" aria-label="속보 거르기">

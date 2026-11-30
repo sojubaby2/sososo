@@ -3938,6 +3938,9 @@ p, li { text-wrap: pretty; }
   .mh2-pulse-go { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; color: #b9b9c0; }
   .mh2-pulse-lead { font-size: 19px; font-weight: 800; line-height: 1.32; letter-spacing: -0.03em; word-break: keep-all; }
   .mh2-pulse-lead b { color: #ffd166; font-weight: 800; }
+  .mh2-pulse-lead em { font-style: normal; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mh2-pulse-sub { font-size: 12.5px; color: #b9b9c0; margin-top: -3px; }
+  .mh2-live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff5f6a; margin-right: 3px; vertical-align: 1px; animation: live-pulse 1.4s ease-in-out infinite; }
   .mh2-pulse-idx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 2px; }
   .mh2-ix { display: grid; grid-template-columns: auto 1fr; column-gap: 5px; align-items: baseline; min-width: 0; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.14); }
   .mh2-ix:first-child { padding-left: 0; border-left: 0; }
