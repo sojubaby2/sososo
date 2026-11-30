@@ -15,7 +15,7 @@
 
 import { getRedis } from "./redis";
 import { memo } from "./memoCache";
-import { fetchList, mapLimit, kstTodayIso } from "./disclosures";
+import { dartGet, mapLimit, kstTodayIso } from "./disclosures";
 
 const FRESH_MS = 60 * 60 * 1000; // 1시간
 const LAST_GOOD_KEY = "earnings:last-good:v1";
@@ -89,46 +89,130 @@ export { compare } from "./earningsCompare";
 //     · 다음 실행(매시 15분)이 나머지를 이어서 채움 → 두세 번이면 전부 채워지고, 그 뒤로는 새로 발표한 회사만 받음
 const COLLECT_BUDGET_MS = 40000;
 
+// [2026-11-30 고침 ③] 실제로 돌려 보니 시간을 잡아먹는 쪽은 "누가 발표했나" 목록이었습니다(48초 — 60쪽을 매번 통째로).
+//   그래서 숫자 받을 시간이 한 번도 남지 않았고, 느린 쪽이 끊겨 회사 수도 481 → 342곳으로 빠졌습니다.
+//   → 목록도 조금씩:
+//     · 매번 받는 것은 "최근 며칠" 구간뿐(몇 쪽)
+//     · 그보다 옛날 구간은 10일씩 거슬러 올라가며 채우고, 어디까지 채웠는지(listedFrom) 저장 → 다 채우면 다시 안 받음
+//     · 이미 아는 회사는 지우지 않고 합침(한 번 본 회사가 느린 날에 사라지지 않게)
+//     · 목록에 18초까지 쓰고, 남은 시간(40초까지)은 숫자 받기에 씀
+const LIST_BUDGET_MS = 18000;
+const BACKFILL_DAYS = 10;
+
+// 한 구간의 공정공시 목록 — ok:false면 일부 쪽을 못 받은 것(그 구간은 다음에 다시 받음)
+async function listWindow(fromIso, toIso) {
+  const ymd = (iso) => iso.replace(/-/g, "");
+  const base = { bgn_de: ymd(fromIso), end_de: ymd(toIso), pblntf_ty: "I", pblntf_detail_ty: "I002", page_count: "100" };
+  const first = await dartGet("list.json", { ...base, page_no: "1" }, 0);
+  if (!first || (first.status !== "000" && first.status !== "013")) return { ok: false, rows: [] };
+  if (first.status === "013") return { ok: true, rows: [] }; // 그 구간에 공시 없음
+  const totalPage = Math.min(Number(first.total_page) || 1, 30);
+  const pages = [first];
+  let ok = true;
+  if (totalPage > 1) {
+    const rest = await mapLimit(
+      Array.from({ length: totalPage - 1 }, (_, k) => k + 2),
+      4,
+      (pg) => dartGet("list.json", { ...base, page_no: String(pg) }, 0)
+    );
+    for (const r of rest) {
+      if (r?.status === "000") pages.push(r);
+      else ok = false;
+    }
+  }
+  const rows = [];
+  for (const pg of pages) {
+    for (const r of pg.list || []) {
+      if (r.corp_cls !== "Y" && r.corp_cls !== "K") continue;
+      const code = String(r.stock_code || "").trim();
+      if (!/^[0-9A-Z]{6}$/.test(code)) continue;
+      const d = String(r.rcept_dt || "");
+      rows.push({
+        rceptNo: String(r.rcept_no),
+        date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`,
+        corpCode: String(r.corp_code),
+        name: String(r.corp_name || "").trim(),
+        code,
+        market: r.corp_cls === "Y" ? "코스피" : "코스닥",
+        title: String(r.report_nm || "").replace(/\s+/g, " ").trim(),
+      });
+    }
+  }
+  return { ok, rows, pages: totalPage };
+}
+
 async function collect(last = null) {
   const startedAt = Date.now();
+  const elapsed = () => Date.now() - startedAt;
   const today = kstTodayIso();
   const season = seasonOf(today);
   const minFrom = addDays(today, -WINDOW_DAYS);
   const from = season.from > minFrom ? season.from : minFrom;
+  const sameSeason = last?.season?.year === season.year && last?.season?.reprt === season.reprt;
 
-  // ① 누가 언제 — 공정공시(I002) 중 영업(잠정)실적
-  const list = await fetchList("I", from, today, { pblntf_detail_ty: "I002" }, MAX_PAGES);
+  // 이미 아는 회사(지난 저장본) — 지우지 않고 이어 씀
   const byCode = new Map();
-  for (const it of list) {
-    const t = it.title.replace(/\s/g, "");
-    if (!/영업\(잠정\)실적/.test(t) || /자회사/.test(t)) continue;
-    const prev = byCode.get(it.code);
-    const row = {
-      code: it.code,
-      name: it.name,
-      market: it.market,
-      corpCode: it.corpCode,
-      date: prev ? (prev.date < it.date ? prev.date : it.date) : it.date, // 처음 발표한 날
-      rceptNo: !prev || prev.rceptNo < it.rceptNo ? it.rceptNo : prev.rceptNo, // 가장 최근 문서(정정 포함)
-      consolidated: /연결/.test(t) || Boolean(prev?.consolidated),
-      fix: /정정/.test(t) || Boolean(prev?.fix),
-    };
-    byCode.set(it.code, row);
+  if (sameSeason) for (const it of last.items || []) byCode.set(it.code, { ...it });
+  function merge(list) {
+    for (const it of list) {
+      const t = it.title.replace(/\s/g, "");
+      if (!/영업\(잠정\)실적/.test(t) || /자회사/.test(t)) continue;
+      const prev = byCode.get(it.code);
+      byCode.set(it.code, {
+        ...(prev || {}),
+        code: it.code,
+        name: it.name,
+        market: it.market,
+        corpCode: it.corpCode,
+        date: prev?.date && prev.date < it.date ? prev.date : it.date, // 처음 발표한 날
+        rceptNo: !prev?.rceptNo || prev.rceptNo < it.rceptNo ? it.rceptNo : prev.rceptNo, // 가장 최근 문서(정정 포함)
+        consolidated: /연결/.test(t) || Boolean(prev?.consolidated),
+        fix: /정정/.test(t) || Boolean(prev?.fix),
+      });
+    }
   }
-  const rows = [...byCode.values()];
-  if (!rows.length) return { updatedAt: new Date().toISOString(), today, season, items: [] };
 
-  // ② 숫자 — 다중회사 주요계정 (조금씩 채우기 — 위 설명)
-  const acc = {};
-  if (last?.season?.year === season.year && last?.season?.reprt === season.reprt) {
-    for (const it of last.items || []) if (it.rev || it.op || it.ni) acc[it.code] = { rev: it.rev, op: it.op, ni: it.ni };
+  // ① 누가 언제 — 공정공시(I002) 중 영업(잠정)실적 (조금씩 — 위 설명)
+  let listedFrom = sameSeason && last.listedFrom ? last.listedFrom : null; // 이 날짜부터 오늘까지는 목록을 다 받았음
+  const listDebug = { windows: 0, failed: 0, pages: 0 };
+  // 최근 구간: 다 받은 적이 있으면 지난번 받은 날의 이틀 전부터, 처음이면 최근 7일
+  let recentFrom = listedFrom && last.today ? addDays(last.today, -2) : addDays(today, -7);
+  if (recentFrom < from) recentFrom = from;
+  const recent = await listWindow(recentFrom, today);
+  listDebug.windows += 1;
+  listDebug.pages += recent.pages || 0;
+  merge(recent.rows);
+  if (!recent.ok) listDebug.failed += 1;
+  else if (!listedFrom || recentFrom < listedFrom) listedFrom = listedFrom && listedFrom < recentFrom ? listedFrom : recentFrom;
+  // 옛날 구간: 10일씩 거슬러 올라가며(시간이 남는 동안만)
+  while (listedFrom && listedFrom > from && elapsed() < LIST_BUDGET_MS) {
+    const to = addDays(listedFrom, -1);
+    let start = addDays(listedFrom, -BACKFILL_DAYS);
+    if (start < from) start = from;
+    const w = await listWindow(start, to);
+    listDebug.windows += 1;
+    listDebug.pages += w.pages || 0;
+    merge(w.rows);
+    if (!w.ok) {
+      listDebug.failed += 1;
+      break; // 이 구간은 다음 실행에서 다시
+    }
+    listedFrom = start;
   }
-  const need = rows.filter((r) => !acc[r.code]);
+
+  const rows = [...byCode.values()];
+  if (!rows.length) return { updatedAt: new Date().toISOString(), today, season, items: [], listedFrom };
+
+  // ② 숫자 — 다중회사 주요계정 (조금씩 채우기)
+  //   이미 숫자가 있는 회사는 건너뛰고, 회사 고유번호(corpCode)를 아는 회사만 25곳씩
+  const acc = {};
+  for (const r of rows) if (r.rev || r.op || r.ni) acc[r.code] = { rev: r.rev, op: r.op, ni: r.ni };
+  const need = rows.filter((r) => !acc[r.code] && r.corpCode);
   const chunks = [];
   for (let i = 0; i < need.length; i += 25) chunks.push(need.slice(i, i + 25));
-  const debug = { listMs: Date.now() - startedAt, kept: Object.keys(acc).length, need: need.length, chunks: chunks.length, ok: 0, skipped: 0, statuses: {} };
+  const debug = { listMs: elapsed(), list: listDebug, listedFrom, from, companies: rows.length, kept: Object.keys(acc).length, need: need.length, chunks: chunks.length, ok: 0, skipped: 0, statuses: {} };
   const parts = await mapLimit(chunks, 4, async (chunk) => {
-    if (Date.now() - startedAt > COLLECT_BUDGET_MS) {
+    if (elapsed() > COLLECT_BUDGET_MS) {
       debug.skipped += 1; // 시간이 다 됨 — 다음 실행이 이어서
       return {};
     }
@@ -143,16 +227,16 @@ async function collect(last = null) {
   for (const part of parts) for (const [code, v] of Object.entries(part || {})) { acc[code] = v; got += 1; }
   debug.got = got;
   debug.withNumbers = Object.keys(acc).length;
-  debug.totalMs = Date.now() - startedAt;
+  debug.totalMs = elapsed();
 
   const items = rows
     .map((r) => {
       const a = acc[r.code] || {};
-      return { code: r.code, name: r.name, market: r.market, date: r.date, rceptNo: r.rceptNo, consolidated: r.consolidated, fix: r.fix, rev: a.rev || null, op: a.op || null, ni: a.ni || null };
+      return { code: r.code, name: r.name, market: r.market, corpCode: r.corpCode || null, date: r.date, rceptNo: r.rceptNo, consolidated: Boolean(r.consolidated), fix: Boolean(r.fix), rev: a.rev || null, op: a.op || null, ni: a.ni || null };
     })
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.name.localeCompare(b.name, "ko")));
 
-  return { updatedAt: new Date().toISOString(), today, season, items, accDebug: debug };
+  return { updatedAt: new Date().toISOString(), today, season, items, listedFrom, accDebug: debug };
 }
 
 // 숫자 받는 호출만 따로 — 회사 25곳 분량, 한 번에 14초까지 기다림
@@ -230,7 +314,8 @@ async function getEarningsDataFresh(refresh) {
   //   [2026-11-30] 단, 저장본에 숫자가 하나도 없으면 3분만 지나도 다시 받아 봄(숫자 없는 자료에 20분씩 묶이지 않게)
   //   [2026-11-30 ②] 숫자가 아직 덜 채워졌을 때(5곳 중 1곳 넘게 비어 있음)도 3분 — 조금씩 채우는 중이라 자주 이어 받아야 함
   const filled = hasData(last) ? last.items.filter((it) => it.op || it.rev).length / last.items.length : 0;
-  const guardMs = refresh ? (filled >= 0.8 ? 20 * 60 * 1000 : 3 * 60 * 1000) : FRESH_MS;
+  const listDone = Boolean(last?.listedFrom && last?.season?.from && last.listedFrom <= last.season.from);
+  const guardMs = refresh ? (filled >= 0.8 && listDone ? 20 * 60 * 1000 : 3 * 60 * 1000) : FRESH_MS;
   if (hasData(last) && age < guardMs) return last;
   // 방문자: 저장본이 있으면 오래됐어도 바로 돌려줌 — 새로 받기는 예약 실행 몫
   if (hasData(last) && !refresh) return age > STALE_MARK_MS ? { ...last, stale: true } : last;
