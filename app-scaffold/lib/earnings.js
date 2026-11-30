@@ -161,12 +161,19 @@ const hasNumbers = (d) => Boolean(d && Array.isArray(d.items) && d.items.some((i
 
 const hasData = (d) => Boolean(d && Array.isArray(d.items) && d.items.length);
 
+// [2026-11-30 고침] 재성님: "어닝서프라이즈 0곳 어닝쇼크 0곳 — 이거 못고침?"
+//   진짜 원인을 찾았습니다: 11/27에 "방문자는 저장본을 바로 받게" 바꾸면서, 여기서 부르는 Vercel 주소도
+//   "저장본을 그대로 돌려주는 주소"가 되어 버렸습니다. 그래서
+//     Cloudflare(새로 받기) → Vercel(옛 저장본을 그대로 줌) → 그걸 다시 저장 → …
+//   을 되풀이할 뿐, 아무도 DART에서 새로 받지 않아 숫자 없는 옛 자료가 계속 남아 있었습니다.
+//   → Vercel에도 "새로 받기(refresh=1)"로 부르고, 전체 자료(full=1)를 돌려받습니다.
+//     새로 받는 일은 오래 걸릴 수 있어 기다리는 시간도 12초 → 50초(예약 실행이 뒤에서 하는 일이라 방문자는 안 기다림).
 async function fromVercel() {
   if (process.env.VERCEL) return null;
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 12000); // [2026-11-17] 30초 → 12초
+  const t = setTimeout(() => ctl.abort(), 50000);
   try {
-    const res = await fetch("https://sososo-xi.vercel.app/api/earnings", { signal: ctl.signal, cache: "no-store" });
+    const res = await fetch("https://sososo-xi.vercel.app/api/earnings?refresh=1&full=1", { signal: ctl.signal, cache: "no-store" });
     if (!res.ok) return null;
     const j = await res.json();
     return hasData(j) ? { ...j, via: "vercel" } : null;
@@ -204,7 +211,9 @@ async function getEarningsDataFresh(refresh) {
   const savedMs = last?.savedAt ? Date.parse(last.savedAt) : NaN;
   const age = Date.now() - savedMs;
   // 예약 실행이 불러도, 받은 지 20분이 안 됐으면 다시 받지 않음(누가 주소를 여러 번 불러도 DART를 괴롭히지 않게)
-  if (hasData(last) && age < (refresh ? 20 * 60 * 1000 : FRESH_MS)) return last;
+  //   [2026-11-30] 단, 저장본에 숫자가 하나도 없으면 3분만 지나도 다시 받아 봄(숫자 없는 자료에 20분씩 묶이지 않게)
+  const guardMs = refresh ? (hasNumbers(last) ? 20 * 60 * 1000 : 3 * 60 * 1000) : FRESH_MS;
+  if (hasData(last) && age < guardMs) return last;
   // 방문자: 저장본이 있으면 오래됐어도 바로 돌려줌 — 새로 받기는 예약 실행 몫
   if (hasData(last) && !refresh) return age > STALE_MARK_MS ? { ...last, stale: true } : last;
 
@@ -231,4 +240,23 @@ async function getEarningsDataFresh(refresh) {
   // 새로 못 받았으면 마지막 성공본이라도(오래됐다는 표시와 함께)
   if (hasData(last)) return { ...last, stale: true };
   return fresh; // 발표가 아직 없는 철 초반: items가 빈 채로
+}
+
+// [2026-11-30 추가] 점검용 — 삼성전자 한 곳만 숫자를 받아 보고 DART가 뭐라고 답하는지 그대로 보여 줌(/api/earnings?probe=1)
+//   숫자가 또 안 들어올 때 원인을 바로 보려고 둔 것. 열쇠 같은 비밀값은 돌려주지 않습니다.
+export async function probeAccounts() {
+  const season = seasonOf(kstTodayIso());
+  const started = Date.now();
+  const j = await accountsGet({ corp_code: "00126380", bsns_year: String(season.year), reprt_code: season.reprt });
+  const list = Array.isArray(j?.list) ? j.list : [];
+  return {
+    where: process.env.VERCEL ? "vercel" : "cloudflare",
+    season: { year: season.year, reprt: season.reprt },
+    ms: Date.now() - started,
+    status: j?.status ?? null,
+    message: String(j?.message || "").slice(0, 80),
+    rows: list.length,
+    sample: list.slice(0, 8).map((r) => ({ stock_code: r.stock_code, fs_div: r.fs_div, sj_div: r.sj_div, account_nm: r.account_nm, thstrm_amount: r.thstrm_amount, frmtrm_amount: r.frmtrm_amount })),
+    parsed: parseAccounts(list),
+  };
 }
