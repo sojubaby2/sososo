@@ -15,7 +15,7 @@
 
 import { getRedis } from "./redis";
 import { memo } from "./memoCache";
-import { dartGet, mapLimit, kstTodayIso } from "./disclosures";
+import { mapLimit, kstTodayIso } from "./disclosures";
 
 const FRESH_MS = 60 * 60 * 1000; // 1시간
 const LAST_GOOD_KEY = "earnings:last-good:v1";
@@ -93,17 +93,38 @@ const COLLECT_BUDGET_MS = 40000;
 //   그래서 숫자 받을 시간이 한 번도 남지 않았고, 느린 쪽이 끊겨 회사 수도 481 → 342곳으로 빠졌습니다.
 //   → 목록도 조금씩:
 //     · 매번 받는 것은 "최근 며칠" 구간뿐(몇 쪽)
-//     · 그보다 옛날 구간은 10일씩 거슬러 올라가며 채우고, 어디까지 채웠는지(listedFrom) 저장 → 다 채우면 다시 안 받음
+//     · 그보다 옛날 구간은 3일씩 거슬러 올라가며 채우고, 어디까지 채웠는지(listedFrom) 저장 → 다 채우면 다시 안 받음
 //     · 이미 아는 회사는 지우지 않고 합침(한 번 본 회사가 느린 날에 사라지지 않게)
-//     · 목록에 18초까지 쓰고, 남은 시간(40초까지)은 숫자 받기에 씀
-const LIST_BUDGET_MS = 18000;
-const BACKFILL_DAYS = 10;
+//     · 목록은 12초가 지나면 더 거슬러 올라가지 않고, 남은 시간(40초까지)은 숫자 받기에 씀
+const LIST_BUDGET_MS = 12000;
+const BACKFILL_DAYS = 3;
+
+// [2026-11-30 고침 ④] 목록 한 쪽 받기 — 8초 안에 답이 안 오면 실패로 치던 것을 15초로 늘림.
+//   (돌려 보니 DART 목록은 한 쪽에 8초를 넘겨서, 첫 쪽부터 실패하고 있었습니다)
+async function listGet(params) {
+  const key = process.env.DART_API_KEY;
+  if (!key) return null;
+  for (let attempt = 0; attempt < 1; attempt += 1) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const qs = new URLSearchParams({ crtfc_key: key, ...params });
+      const res = await fetch(`https://opendart.fss.or.kr/api/list.json?${qs}`, { signal: ctl.signal, cache: "no-store" });
+      if (res.ok) return await res.json();
+    } catch {
+      // 실패 — 다음 실행에서 다시
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  return null;
+}
 
 // 한 구간의 공정공시 목록 — ok:false면 일부 쪽을 못 받은 것(그 구간은 다음에 다시 받음)
 async function listWindow(fromIso, toIso) {
   const ymd = (iso) => iso.replace(/-/g, "");
   const base = { bgn_de: ymd(fromIso), end_de: ymd(toIso), pblntf_ty: "I", pblntf_detail_ty: "I002", page_count: "100" };
-  const first = await dartGet("list.json", { ...base, page_no: "1" }, 0);
+  const first = await listGet({ ...base, page_no: "1" });
   if (!first || (first.status !== "000" && first.status !== "013")) return { ok: false, rows: [] };
   if (first.status === "013") return { ok: true, rows: [] }; // 그 구간에 공시 없음
   const totalPage = Math.min(Number(first.total_page) || 1, 30);
@@ -113,7 +134,7 @@ async function listWindow(fromIso, toIso) {
     const rest = await mapLimit(
       Array.from({ length: totalPage - 1 }, (_, k) => k + 2),
       4,
-      (pg) => dartGet("list.json", { ...base, page_no: String(pg) }, 0)
+      (pg) => listGet({ ...base, page_no: String(pg) })
     );
     for (const r of rest) {
       if (r?.status === "000") pages.push(r);
@@ -175,8 +196,8 @@ async function collect(last = null) {
   // ① 누가 언제 — 공정공시(I002) 중 영업(잠정)실적 (조금씩 — 위 설명)
   let listedFrom = sameSeason && last.listedFrom ? last.listedFrom : null; // 이 날짜부터 오늘까지는 목록을 다 받았음
   const listDebug = { windows: 0, failed: 0, pages: 0 };
-  // 최근 구간: 다 받은 적이 있으면 지난번 받은 날의 이틀 전부터, 처음이면 최근 7일
-  let recentFrom = listedFrom && last.today ? addDays(last.today, -2) : addDays(today, -7);
+  // 최근 구간: 다 받은 적이 있으면 지난번 받은 날의 이틀 전부터, 처음이면 최근 3일
+  let recentFrom = listedFrom && last.today ? addDays(last.today, -2) : addDays(today, -3);
   if (recentFrom < from) recentFrom = from;
   const recent = await listWindow(recentFrom, today);
   listDebug.windows += 1;
@@ -184,7 +205,7 @@ async function collect(last = null) {
   merge(recent.rows);
   if (!recent.ok) listDebug.failed += 1;
   else if (!listedFrom || recentFrom < listedFrom) listedFrom = listedFrom && listedFrom < recentFrom ? listedFrom : recentFrom;
-  // 옛날 구간: 10일씩 거슬러 올라가며(시간이 남는 동안만)
+  // 옛날 구간: 3일씩 거슬러 올라가며(시간이 남는 동안만)
   while (listedFrom && listedFrom > from && elapsed() < LIST_BUDGET_MS) {
     const to = addDays(listedFrom, -1);
     let start = addDays(listedFrom, -BACKFILL_DAYS);
@@ -361,5 +382,11 @@ export async function probeAccounts() {
     rows: list.length,
     sample: list.slice(0, 8).map((r) => ({ stock_code: r.stock_code, fs_div: r.fs_div, sj_div: r.sj_div, account_nm: r.account_nm, thstrm_amount: r.thstrm_amount, frmtrm_amount: r.frmtrm_amount })),
     parsed: parseAccounts(list),
+    listTest: await (async () => {
+      const t0 = Date.now();
+      const today = kstTodayIso();
+      const w = await listWindow(addDays(today, -3), today);
+      return { ms: Date.now() - t0, ok: w.ok, rows: w.rows.length, pages: w.pages ?? null };
+    })(),
   };
 }
