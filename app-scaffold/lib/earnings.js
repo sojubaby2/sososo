@@ -236,14 +236,16 @@ async function collect(last = null) {
   if (!rows.length) return { updatedAt: new Date().toISOString(), today, season, items: [], listedFrom, recentAt };
 
   // ② 숫자 — 다중회사 주요계정 (조금씩 채우기)
-  //   이미 숫자가 있는 회사는 건너뛰고, 회사 고유번호(corpCode)를 아는 회사만 25곳씩
+  //   이미 숫자가 있는 회사는 건너뛰고, 회사 고유번호(corpCode)를 아는 회사만 6곳씩
   const acc = {};
   for (const r of rows) if (r.rev || r.op || r.ni) acc[r.code] = { rev: r.rev, op: r.op, ni: r.ni };
   const need = rows.filter((r) => !acc[r.code] && r.corpCode);
+  // [2026-11-30 고침 ⑥] 재 보니 숫자는 회사 1곳 = 1.8초인데 25곳을 한 번에 물으면 14초를 넘겨 전부 실패했습니다.
+  //   → 6곳씩 작게 나눠 6묶음을 동시에 받습니다(한 번 실행에 100~300곳).
   const chunks = [];
-  for (let i = 0; i < need.length; i += 25) chunks.push(need.slice(i, i + 25));
+  for (let i = 0; i < need.length; i += 6) chunks.push(need.slice(i, i + 6));
   const debug = { listMs: elapsed(), list: listDebug, listedFrom, from, companies: rows.length, kept: Object.keys(acc).length, need: need.length, chunks: chunks.length, ok: 0, skipped: 0, statuses: {} };
-  const parts = await mapLimit(chunks, 4, async (chunk) => {
+  const parts = await mapLimit(chunks, 6, async (chunk) => {
     if (elapsed() > COLLECT_BUDGET_MS) {
       debug.skipped += 1; // 시간이 다 됨 — 다음 실행이 이어서
       return {};
@@ -271,7 +273,7 @@ async function collect(last = null) {
   return { updatedAt: new Date().toISOString(), today, season, items, listedFrom, recentAt, accDebug: debug };
 }
 
-// 숫자 받는 호출만 따로 — 회사 25곳 분량, 한 번에 14초까지 기다림
+// 숫자 받는 호출만 따로 — 회사 6곳 분량, 한 번에 14초까지 기다림
 async function accountsGet(params) {
   const key = process.env.DART_API_KEY;
   if (!key) return { status: "no-key", message: "DART_API_KEY 없음" };
