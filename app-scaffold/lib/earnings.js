@@ -80,7 +80,17 @@ export function parseAccounts(list) {
 // 전년 같은 분기와 비교한 상태 계산은 화면(브라우저)에서도 쓰므로 따로 둠 → lib/earningsCompare.js
 export { compare } from "./earningsCompare";
 
-async function collect() {
+// [2026-11-30 고침 ②] 0곳의 진짜 원인(점검 주소로 확인): 숫자 받는 호출이 "느려서" 통째로 실패.
+//   DART는 정상으로 답합니다(삼성전자 1곳 = 1.8초). 그런데 480곳을 한 번에 다 받으려니 1분을 넘겨서
+//   Vercel이 중간에 끊었고(504), 그래서 숫자가 한 번도 저장되지 못했습니다.
+//   → "조금씩 채우기"로 바꿨습니다.
+//     · 지난번에 이미 받은 숫자는 다시 받지 않고 그대로 씀
+//     · 아직 숫자가 없는 회사만 25곳씩 받되, 시작한 지 40초가 넘으면 거기서 멈추고 받은 데까지 저장
+//     · 다음 실행(매시 15분)이 나머지를 이어서 채움 → 두세 번이면 전부 채워지고, 그 뒤로는 새로 발표한 회사만 받음
+const COLLECT_BUDGET_MS = 40000;
+
+async function collect(last = null) {
+  const startedAt = Date.now();
   const today = kstTodayIso();
   const season = seasonOf(today);
   const minFrom = addDays(today, -WINDOW_DAYS);
@@ -108,26 +118,32 @@ async function collect() {
   const rows = [...byCode.values()];
   if (!rows.length) return { updatedAt: new Date().toISOString(), today, season, items: [] };
 
-  // ② 숫자 — 다중회사 주요계정
-  // [2026-11-27 고침] 재성님: "정말 다 0곳이야?" — 490곳이 발표했는데 영업이익 숫자가 한 곳도 안 들어와 있었습니다.
-  //   3분기 보고서는 11월 중순에 다 제출됐으므로 0곳은 틀린 값 = 숫자 받는 호출이 통째로 실패하고 있었음.
-  //   → 한 번에 100개씩 8초 안에 받던 것을 50개씩·20초·실패하면 한 번 더로 바꾸고,
-  //     어떤 답이 왔는지(accDebug)를 자료에 같이 남겨 원인을 바로 볼 수 있게 했습니다.
+  // ② 숫자 — 다중회사 주요계정 (조금씩 채우기 — 위 설명)
+  const acc = {};
+  if (last?.season?.year === season.year && last?.season?.reprt === season.reprt) {
+    for (const it of last.items || []) if (it.rev || it.op || it.ni) acc[it.code] = { rev: it.rev, op: it.op, ni: it.ni };
+  }
+  const need = rows.filter((r) => !acc[r.code]);
   const chunks = [];
-  for (let i = 0; i < rows.length; i += 50) chunks.push(rows.slice(i, i + 50));
-  const debug = { chunks: chunks.length, ok: 0, statuses: {} };
-  const parts = await mapLimit(chunks, 2, async (chunk) => {
-    const params = { corp_code: chunk.map((r) => r.corpCode).join(","), bsns_year: String(season.year), reprt_code: season.reprt };
-    let j = await accountsGet(params);
-    if (!j || (j.status !== "000" && j.status !== "013")) j = await accountsGet(params); // 한 번 더
+  for (let i = 0; i < need.length; i += 25) chunks.push(need.slice(i, i + 25));
+  const debug = { listMs: Date.now() - startedAt, kept: Object.keys(acc).length, need: need.length, chunks: chunks.length, ok: 0, skipped: 0, statuses: {} };
+  const parts = await mapLimit(chunks, 4, async (chunk) => {
+    if (Date.now() - startedAt > COLLECT_BUDGET_MS) {
+      debug.skipped += 1; // 시간이 다 됨 — 다음 실행이 이어서
+      return {};
+    }
+    const j = await accountsGet({ corp_code: chunk.map((r) => r.corpCode).join(","), bsns_year: String(season.year), reprt_code: season.reprt });
     const st = j ? `${j.status}${j.status === "000" ? "" : `:${String(j.message || "").slice(0, 40)}`}` : "no-answer";
     debug.statuses[st] = (debug.statuses[st] || 0) + 1;
     if (j?.status !== "000") return {};
     debug.ok += 1;
     return parseAccounts(j.list);
   });
-  const acc = Object.assign({}, ...parts);
+  let got = 0;
+  for (const part of parts) for (const [code, v] of Object.entries(part || {})) { acc[code] = v; got += 1; }
+  debug.got = got;
   debug.withNumbers = Object.keys(acc).length;
+  debug.totalMs = Date.now() - startedAt;
 
   const items = rows
     .map((r) => {
@@ -139,12 +155,12 @@ async function collect() {
   return { updatedAt: new Date().toISOString(), today, season, items, accDebug: debug };
 }
 
-// 숫자 받는 호출만 따로 — 회사 50곳 분량이라 답이 크고 느려서 기다리는 시간을 넉넉히(20초)
+// 숫자 받는 호출만 따로 — 회사 25곳 분량, 한 번에 14초까지 기다림
 async function accountsGet(params) {
   const key = process.env.DART_API_KEY;
   if (!key) return { status: "no-key", message: "DART_API_KEY 없음" };
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 20000);
+  const t = setTimeout(() => ctl.abort(), 14000);
   try {
     const qs = new URLSearchParams({ crtfc_key: key, ...params });
     const res = await fetch(`https://opendart.fss.or.kr/api/fnlttMultiAcnt.json?${qs}`, { signal: ctl.signal, cache: "no-store" });
@@ -212,7 +228,9 @@ async function getEarningsDataFresh(refresh) {
   const age = Date.now() - savedMs;
   // 예약 실행이 불러도, 받은 지 20분이 안 됐으면 다시 받지 않음(누가 주소를 여러 번 불러도 DART를 괴롭히지 않게)
   //   [2026-11-30] 단, 저장본에 숫자가 하나도 없으면 3분만 지나도 다시 받아 봄(숫자 없는 자료에 20분씩 묶이지 않게)
-  const guardMs = refresh ? (hasNumbers(last) ? 20 * 60 * 1000 : 3 * 60 * 1000) : FRESH_MS;
+  //   [2026-11-30 ②] 숫자가 아직 덜 채워졌을 때(5곳 중 1곳 넘게 비어 있음)도 3분 — 조금씩 채우는 중이라 자주 이어 받아야 함
+  const filled = hasData(last) ? last.items.filter((it) => it.op || it.rev).length / last.items.length : 0;
+  const guardMs = refresh ? (filled >= 0.8 ? 20 * 60 * 1000 : 3 * 60 * 1000) : FRESH_MS;
   if (hasData(last) && age < guardMs) return last;
   // 방문자: 저장본이 있으면 오래됐어도 바로 돌려줌 — 새로 받기는 예약 실행 몫
   if (hasData(last) && !refresh) return age > STALE_MARK_MS ? { ...last, stale: true } : last;
@@ -221,7 +239,7 @@ async function getEarningsDataFresh(refresh) {
   // Vercel 쪽 답에 숫자가 없으면(또는 답이 없으면) 여기서 직접 받아 보고, 숫자가 있는 쪽을 씀
   if (!hasNumbers(fresh)) {
     try {
-      const mine = await collect();
+      const mine = await collect(last);
       if (hasData(mine) && (hasNumbers(mine) || !hasData(fresh))) fresh = mine;
     } catch {
       // fresh 그대로
