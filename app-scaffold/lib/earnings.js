@@ -96,8 +96,8 @@ const COLLECT_BUDGET_MS = 40000;
 //     · 그보다 옛날 구간은 3일씩 거슬러 올라가며 채우고, 어디까지 채웠는지(listedFrom) 저장 → 다 채우면 다시 안 받음
 //     · 이미 아는 회사는 지우지 않고 합침(한 번 본 회사가 느린 날에 사라지지 않게)
 //     · 목록은 12초가 지나면 더 거슬러 올라가지 않고, 남은 시간(40초까지)은 숫자 받기에 씀
-const LIST_BUDGET_MS = 12000;
-const BACKFILL_DAYS = 3;
+const LIST_BUDGET_MS = 20000;
+const BACKFILL_DAYS = 6;
 
 // [2026-11-30 고침 ④] 목록 한 쪽 받기 — 8초 안에 답이 안 오면 실패로 치던 것을 15초로 늘림.
 //   (돌려 보니 DART 목록은 한 쪽에 8초를 넘겨서, 첫 쪽부터 실패하고 있었습니다)
@@ -133,7 +133,7 @@ async function listWindow(fromIso, toIso) {
   if (totalPage > 1) {
     const rest = await mapLimit(
       Array.from({ length: totalPage - 1 }, (_, k) => k + 2),
-      4,
+      8,
       (pg) => listGet({ ...base, page_no: String(pg) })
     );
     for (const r of rest) {
@@ -196,16 +196,27 @@ async function collect(last = null) {
   // ① 누가 언제 — 공정공시(I002) 중 영업(잠정)실적 (조금씩 — 위 설명)
   let listedFrom = sameSeason && last.listedFrom ? last.listedFrom : null; // 이 날짜부터 오늘까지는 목록을 다 받았음
   const listDebug = { windows: 0, failed: 0, pages: 0 };
-  // 최근 구간: 다 받은 적이 있으면 지난번 받은 날의 이틀 전부터, 처음이면 최근 3일
-  let recentFrom = listedFrom && last.today ? addDays(last.today, -2) : addDays(today, -3);
-  if (recentFrom < from) recentFrom = from;
-  const recent = await listWindow(recentFrom, today);
-  listDebug.windows += 1;
-  listDebug.pages += recent.pages || 0;
-  merge(recent.rows);
-  if (!recent.ok) listDebug.failed += 1;
-  else if (!listedFrom || recentFrom < listedFrom) listedFrom = listedFrom && listedFrom < recentFrom ? listedFrom : recentFrom;
-  // 옛날 구간: 3일씩 거슬러 올라가며(시간이 남는 동안만)
+  // [2026-11-30 고침 ⑤] 재 보니 DART 목록은 한 쪽에 8~9초(3쪽 = 17초). 최근 구간만 받아도 시간이 다 가서
+  //   옛날 구간으로 한 번도 못 거슬러 올라갔습니다.
+  //   → 최근 구간은 50분에 한 번만 받고(그 사이에는 건너뜀), 그 시간에 옛날 구간을 채웁니다.
+  //     여러 쪽은 한꺼번에(8쪽 동시) 받아 한 구간이 20초 안쪽에 끝나게 했습니다.
+  let recentAt = sameSeason && last.recentAt ? last.recentAt : null;
+  const recentAgeMs = recentAt ? Date.now() - Date.parse(recentAt) : Infinity;
+  if (!listedFrom || last.today !== today || !(recentAgeMs < 50 * 60 * 1000)) {
+    // 최근 구간: 다 받은 적이 있으면 지난번 받은 날의 이틀 전부터, 처음이면 최근 3일
+    let recentFrom = listedFrom && last.today ? addDays(last.today, -2) : addDays(today, -3);
+    if (recentFrom < from) recentFrom = from;
+    const recent = await listWindow(recentFrom, today);
+    listDebug.windows += 1;
+    listDebug.pages += recent.pages || 0;
+    merge(recent.rows);
+    if (!recent.ok) listDebug.failed += 1;
+    else {
+      recentAt = new Date().toISOString();
+      if (!listedFrom || recentFrom < listedFrom) listedFrom = recentFrom;
+    }
+  }
+  // 옛날 구간: 6일씩 거슬러 올라가며(시작한 지 20초가 안 됐을 때만 새 구간을 시작)
   while (listedFrom && listedFrom > from && elapsed() < LIST_BUDGET_MS) {
     const to = addDays(listedFrom, -1);
     let start = addDays(listedFrom, -BACKFILL_DAYS);
@@ -222,7 +233,7 @@ async function collect(last = null) {
   }
 
   const rows = [...byCode.values()];
-  if (!rows.length) return { updatedAt: new Date().toISOString(), today, season, items: [], listedFrom };
+  if (!rows.length) return { updatedAt: new Date().toISOString(), today, season, items: [], listedFrom, recentAt };
 
   // ② 숫자 — 다중회사 주요계정 (조금씩 채우기)
   //   이미 숫자가 있는 회사는 건너뛰고, 회사 고유번호(corpCode)를 아는 회사만 25곳씩
@@ -257,7 +268,7 @@ async function collect(last = null) {
     })
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.name.localeCompare(b.name, "ko")));
 
-  return { updatedAt: new Date().toISOString(), today, season, items, listedFrom, accDebug: debug };
+  return { updatedAt: new Date().toISOString(), today, season, items, listedFrom, recentAt, accDebug: debug };
 }
 
 // 숫자 받는 호출만 따로 — 회사 25곳 분량, 한 번에 14초까지 기다림
@@ -336,7 +347,7 @@ async function getEarningsDataFresh(refresh) {
   //   [2026-11-30 ②] 숫자가 아직 덜 채워졌을 때(5곳 중 1곳 넘게 비어 있음)도 3분 — 조금씩 채우는 중이라 자주 이어 받아야 함
   const filled = hasData(last) ? last.items.filter((it) => it.op || it.rev).length / last.items.length : 0;
   const listDone = Boolean(last?.listedFrom && last?.season?.from && last.listedFrom <= last.season.from);
-  const guardMs = refresh ? (filled >= 0.8 && listDone ? 20 * 60 * 1000 : 3 * 60 * 1000) : FRESH_MS;
+  const guardMs = refresh ? (filled >= 0.8 && listDone ? 20 * 60 * 1000 : 60 * 1000) : FRESH_MS; // 채우는 중에는 1분만 지나도 이어서
   if (hasData(last) && age < guardMs) return last;
   // 방문자: 저장본이 있으면 오래됐어도 바로 돌려줌 — 새로 받기는 예약 실행 몫
   if (hasData(last) && !refresh) return age > STALE_MARK_MS ? { ...last, stale: true } : last;
