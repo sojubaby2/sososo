@@ -30,7 +30,8 @@ export const MENU = [
   // [2026-11-02] 고정 "NEW" 표시는 뺐습니다 — 대신 메뉴마다 그날 바뀐 내용을 작게 보여 줌(lib/navBadges.js, components/Header.js)
   { href: "/briefing", label: "장전 브리핑", short: "장전 브리핑", icon: "sunrise" },
   { href: "/market", label: "장 마감 브리핑", short: "장 마감 브리핑", icon: "bars" },
-  { href: "/themes", label: "한국·미국 테마별 종목", short: "한·미 테마 종목", icon: "layers", vignette: true },
+  // [2026-11-30] 재성님: 네이버 검색 결과 아래 메뉴에 "테마별종목정리"로 나오게 → 이름을 다시 "테마별 종목정리"로(긴 이름은 네이버가 안 골라 줌)
+  { href: "/themes", label: "테마별 종목정리", short: "테마별 종목", icon: "layers", vignette: true },
   { href: "/patterns", label: "패턴검색", short: "패턴검색", icon: "candle" },
   // [2026-11-14 추가] 내 종목 분석기(app/analyzer) — 종목 + 내 평단가 → 손절·익절·물타기 기준
   { href: "/analyzer", label: "종목 분석기", short: "종목 분석기", icon: "target" },

@@ -45,6 +45,23 @@ const SITE_JSONLD = {
   keywords: "주식 뉴스, 주식뉴스, 실시간 주식 뉴스, 주식 속보, 주식속보, 주식 속보 사이트, 실시간 주식 속보, 관련주, 테마주, 장전 브리핑, 장 마감 브리핑",
   isAccessibleForFree: true,
 };
+// [2026-11-30 추가] 재성님: 네이버 검색 결과 아래에 뜨는 메뉴를
+//   "실시간 뉴스속보, 장전 브리핑, 테마별종목정리, 종목분석기, 공모주, 차트가이드"로 바꾸고 싶음
+//   → 그 줄은 네이버가 알아서 고르는 것이라 직접 정할 수는 없습니다. 대신 "이 사이트의 대표 메뉴는 이 여섯 개"라고
+//     검색엔진에 알려 주는 표를 넣었습니다(화면에는 안 보임). 골라 줄지는 네이버가 정합니다.
+const NAV_JSONLD = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name: "뉴스매매 대표 메뉴",
+  itemListElement: [
+    ["실시간 뉴스 속보", "/"],
+    ["장전 브리핑", "/briefing"],
+    ["테마별 종목정리", "/themes"],
+    ["종목 분석기", "/analyzer"],
+    ["공모주", "/ipo"],
+    ["차트 가이드", "/guide"],
+  ].map(([name, path], i) => ({ "@type": "SiteNavigationElement", position: i + 1, name, url: `${SITE_URL}${path}` })),
+};
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -151,6 +168,7 @@ export default function RootLayout({ children }) {
       <body>
         {/* [2026-11-21] 검색엔진용 사이트 소개 표(화면에는 안 보임) */}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSONLD) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(NAV_JSONLD) }} />
         {children}
         <SiteFooterNav />
         <StockChartModal />
