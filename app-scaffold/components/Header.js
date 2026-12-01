@@ -47,7 +47,7 @@ import { openStockSearch } from "../lib/openStockSearch";
 import { MENU, isMenuActive } from "../lib/siteMenu";
 // [2026-10-29] 재성님: "이 메뉴들이 눈에 너무 안띄어" → 메뉴마다 작은 그림 + 알약 모양 + 꼬리표(lib/siteMenu.js의 live·badge)
 //   그림은 휴대폰 "전체" 창(components/MobileTabBar.js)과 같은 것. 좁은 PC 화면(1280px 아래)에서는 그림을 숨겨 한 줄에 들어가게(globals.css)
-import { Zap, CandlestickChart, Layers, Ticket, CalendarDays, BarChart3, LineChart, BookOpen, LayoutGrid, Sunrise, Search, Target, CalendarCheck, Table2 } from "lucide-react";
+import { Zap, CandlestickChart, Layers, Ticket, CalendarDays, BarChart3, LineChart, BookOpen, LayoutGrid, Sunrise, Search, Target, CalendarCheck } from "lucide-react";
 
 const ICONS = { zap: Zap, candle: CandlestickChart, layers: Layers, ticket: Ticket, calendar: CalendarDays, bars: BarChart3, line: LineChart, book: BookOpen, sunrise: Sunrise, target: Target, calcheck: CalendarCheck };
 
@@ -163,12 +163,6 @@ export default function Header() {
           <span className="hdr-search-text">종목 검색</span>
         </button>
         {/* [2026-10-26 추가] 어두운 화면 ↔ 밝은 화면 전환 단추 */}
-        {/* [2026-12-01 추가] 몰래보기(회사) 모드 단추 — 재성님: "단추를 만들고" → 표 계산 화면처럼 보이는 /sheet 로 이동
-            PC에서만 보입니다(app/globals.css .hdr-sheet). */}
-        <Link href="/sheet" className="hdr-sheet" aria-label="몰래보기 모드 — 표 화면으로 보기" title="몰래보기 모드 (표 화면)">
-          <Table2 size={15} aria-hidden="true" />
-          <span>몰래보기</span>
-        </Link>
         <ThemeToggle />
       </div>
     </header>

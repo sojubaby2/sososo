@@ -4009,11 +4009,3 @@ p, li { text-wrap: pretty; }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .mh2-row.is-new { animation: none; }
 }
-
-/* [2026-12-01] 몰래보기(회사) 모드 단추 — 머리띠 오른쪽, 밝기 전환 단추 옆(components/Header.js). PC에서만 보임 */
-.hdr-sheet { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: transparent; border: 1px solid var(--border); color: var(--on-deep-soft); font-size: 12.5px; font-weight: 500; text-decoration: none; transition: color 0.15s ease, border-color 0.15s ease; }
-.hdr-sheet:hover { color: var(--on-deep); border-color: var(--amber); }
-.hdr-sheet:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-@media (max-width: 760px) { .hdr-sheet { display: none; } }
-/* 화면이 넓지 않으면 글자는 빼고 표 그림만(메뉴 줄이 넘치지 않게) */
-@media (max-width: 1500px) { .hdr-sheet { padding: 0 9px; } .hdr-sheet span { display: none; } }
