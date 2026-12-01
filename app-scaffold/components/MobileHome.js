@@ -387,7 +387,7 @@ export default function MobileHome({ items, newIds, filter, onFilter, onOpenMark
   const MODES = [
     { key: "all", label: "전체 속보" },
     { key: "watch", label: `내 관심종목${watch.list.length ? ` ${watch.list.length}` : ""}` },
-    { key: "surge", label: "급등 뉴스" },
+    // [2026-12-01] "급등 뉴스" 단추는 뺌 — 재성님: "급등뉴스 탭은 그냥 없애고" (PC·휴대폰 같이)
   ];
   const emptyText = filter
     ? "이 테마의 속보가 아직 없어요."

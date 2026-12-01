@@ -456,7 +456,9 @@ function DeskPulse({ items, brief, worldIndices, activeTheme, onPickTheme }) {
 //   오늘 속보에 나온 종목 가운데 +5% 넘게 오른 것을 많이 오른 순으로 5개, 그 종목이 나온 속보 제목과 함께.
 //   (속보에 나온 종목만 봅니다 — 시세는 사이트의 다른 숫자와 같은 15분 지연. 전 종목 훑기는 아직 아님)
 const SURGE_MIN = 5;
-function SurgePanel({ items }) {
+// [2026-12-01 오후] 재성님: "누르면 원래 그냥 차트 뜨는겨?" → 줄을 누르면 그 종목 속보만 모아 보여 주고(왜 올랐나),
+//   차트는 오른쪽 작은 "차트" 단추로 엽니다.
+function SurgePanel({ items, onPick }) {
   const rows = useMemo(() => {
     const seen = new Map();
     for (const n of items || []) {
@@ -478,13 +480,16 @@ function SurgePanel({ items }) {
       </div>
       <ul className="surge-list">
         {rows.map((s) => (
-          <li key={s.code}>
-            <button type="button" className="surge-row" onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })} title={`${s.name} 일봉 차트 보기`}>
+          <li key={s.code} className="surge-item">
+            <button type="button" className="surge-row" onClick={() => onPick(s.name)} title={`${s.name} 관련 속보만 보기`}>
               <span className="surge-top">
                 <span className="surge-name">{s.name}</span>
                 <LivePct value={s.change} digits={2} empty="—" className="surge-chg" />
               </span>
               <span className="surge-why">{String(s.headline || "").replace(/^(\s*[\[【][^\]】]{1,7}[\]】]\s*)+/, "")}</span>
+            </button>
+            <button type="button" className="surge-chart" onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })} aria-label={`${s.name} 차트 보기`}>
+              차트
             </button>
           </li>
         ))}
@@ -1429,8 +1434,15 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             두 번째 광고(따라오는 광고)는 오른쪽 칸 맨 끝으로 옮김 — 아래 home-right 끝부분. 배치는 globals.css 맨 아래 "PC 메인 새 배치". */}
         <div className="home-grid hg2">
           {/* ── 왼쪽 칸(PC에서는 오른쪽 칸 맨 위에 놓임) ── */}
+          {/* [2026-12-01 오후] 재성님: "왼쪽 공간에 광고가 없는 게 좀 아쉬운데? / 뉴스 내려가는 동안 따라오는 광고는 지금 안 보임"
+              → 넓은 PC(1181px 이상)에서는 왼쪽 칸을 되살려 광고 2개(위: 제자리 / 아래: 뉴스를 내려가는 동안 따라옴)를 다시 둡니다.
+                오른쪽 칸 맨 끝에 뒀던 따라오는 광고는 한참 내려가야 나와서 안 보였음 → 이 왼쪽 칸으로 되돌림.
+                노트북·태블릿(861~1180px)에서는 왼쪽 칸이 오른쪽 칸 맨 위로 올라가고 광고는 1개만(예전 규칙 그대로). */}
           <aside className="home-col home-left" aria-label="광고와 오늘의 예측">
             <div className="desk-only home-side-ad">
+              <AdSlot kind="display" />
+            </div>
+            <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
               <AdSlot kind="display" />
             </div>
             <DailyOutlookBanner />
@@ -1480,9 +1492,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                   <button type="button" role="tab" aria-selected={filter?.kind === "watch"} className={`feed-pill ${filter?.kind === "watch" ? "on" : ""}`} onClick={() => setFilter({ kind: "watch", value: "관심종목" })}>
                     내 관심종목
                   </button>
-                  <button type="button" role="tab" aria-selected={filter?.kind === "surge"} className={`feed-pill ${filter?.kind === "surge" ? "on" : ""}`} onClick={() => setFilter({ kind: "surge", value: "급등 뉴스" })}>
-                    급등 뉴스
-                  </button>
+                  {/* [2026-12-01] "급등 뉴스" 단추는 뺌 — 재성님: "급등뉴스 탭은 그냥 없애고" */}
                 </div>
                 <div className="watch-toggles">
                   {/* [2026-10-27] 휴대폰에서는 글자를 숨기고 아이콘만(.toggle-label) — 첫 화면 공간 확보 */}
@@ -1582,7 +1592,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             />
             {/* [2026-11-03 추가] 오늘 역사적 신고가 돌파 — 관심종목 바로 아래(재성님 요청). 휴대폰은 "시장" 탭에 보임 */}
             {/* [2026-12-01] 오늘 급등주 · 왜 올랐나 (SurgePanel 설명 참고) */}
-            <SurgePanel items={items} />
+            <SurgePanel items={items} onPick={(name) => filterAndShow("stock", name)} />
             <AthBreakoutPanel />
             {/* 대표 종목(삼성전자·SK하이닉스) — 2026-10-26 추가, FlagshipStrip 설명 참고 */}
             <FlagshipStrip filter={filter} onPick={(name) => filterAndShow("stock", name)} />
@@ -1593,12 +1603,6 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             {/* [2026-10-28] HOT 테마 — 왼쪽 칸에서 이리로 옮김(왼쪽은 광고 자리) */}
             <HotThemePanel />
             <DailyMoversPanel />
-            {/* [2026-12-01] 따라오는 광고 — 왼쪽 칸에 있던 두 번째 광고를 오른쪽 칸 맨 끝으로.
-                칸의 맨 끝이라야 다른 칸을 덮지 않고, 긴 속보 목록을 내려가는 동안 화면 위쪽에 붙어 따라옵니다.
-                구글 아래쪽 앵커 광고가 떠 있으면 따라오지 않고 제자리에 있음(예전과 같은 규칙, globals.css). */}
-            <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
-              <AdSlot kind="display" />
-            </div>
           </aside>
         </div>
 

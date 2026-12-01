@@ -4026,6 +4026,10 @@ p, li { text-wrap: pretty; }
 .surge-sub { font-size: 12px; color: var(--ink-soft); }
 .surge-list { list-style: none; margin: 0; padding: 0; }
 .surge-list li { border-bottom: 1px solid var(--border); }
+.surge-item { display: flex; align-items: center; gap: 8px; }
+.surge-item .surge-row { flex: 1; min-width: 0; }
+.surge-chart { flex: 0 0 auto; height: 28px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.surge-chart:hover { color: var(--ink); border-color: var(--amber); }
 .surge-list li:last-child { border-bottom: 0; }
 .surge-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .surge-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -4067,19 +4071,18 @@ p, li { text-wrap: pretty; }
   .nb-themelink:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 
-/* 2칸 배치 — 태블릿 가로(861px)부터. 그보다 좁으면 예전처럼 한 줄로 쌓임 */
-@media (min-width: 861px) {
+/* 2칸 배치 — 노트북·태블릿 가로(861~1180px)에서만. 그보다 좁으면 예전처럼 한 줄로 쌓임.
+   [2026-12-01 오후] 넓은 PC(1181px 이상)는 3칸으로 되돌림 — 재성님: "왼쪽 공간에 광고가 없는 게 좀 아쉬운데?"
+     왼쪽 칸(광고 2개: 위는 제자리, 아래는 따라옴) | 뉴스 | 오른쪽 칸. 3칸 규칙은 이 파일 위쪽의 예전 것을 그대로 씁니다. */
+@media (min-width: 861px) and (max-width: 1180px) {
   .home-grid.hg2 { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto 1fr; gap: 20px 24px; align-items: start; }
   .home-grid.hg2 > .home-center { grid-column: 1; grid-row: 1 / span 2; }
   .home-grid.hg2 > .home-left { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; position: static; align-self: start; }
   .home-grid.hg2 > .home-right { grid-column: 2; grid-row: 2; position: static; align-self: stretch; }
-  .home-grid.hg2 .home-side-ad2 { display: block; }
-  /* 따라오는 광고(오른쪽 칸 맨 끝) — 구글 아래쪽 앵커 광고가 떠 있으면 제자리 */
-  .home-grid.hg2 .home-side-sticky { position: sticky; top: calc(76px + var(--nm-anchor-top, 0px)); }
-  html.nm-anchor-on .home-grid.hg2 .home-side-sticky { position: static; }
 }
-@media (min-width: 1500px) {
-  .home-grid.hg2 { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px 28px; }
+/* 넓은 PC 3칸: 왼쪽 칸은 광고 2개가 위, 오늘의 예측은 그 아래. 따라오는 광고가 칸의 맨 끝이 되도록 예측을 맨 위로 올림 */
+@media (min-width: 1181px) {
+  .home-grid.hg2 > .home-left > .daily-outlook-banner { order: -1; }
 }
 /* 넓은 PC에서는 홈 본문이 화면 폭을 다 쓰므로(위 2026-10-28 규칙) 위쪽 띠도 같은 폭으로 맞춤 */
 @media (min-width: 1181px) { .desk-pulse .container-wide { max-width: none; } }
