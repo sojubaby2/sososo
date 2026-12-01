@@ -199,7 +199,14 @@ const MOBILE_TAPE = 30;
 // [2026-10-27 추가] ad: 큰 기사 3건 바로 아래에 끼울 광고 칸(app/HomeClient.js가 <AdSlot />을 넘김)
 // [2026-10-28 추가] 같은 광고 칸을 한 줄 목록 20번째 줄 뒤에도 하나 더(AD_TAPE_AT) — 목록이 길 때만
 const AD_TAPE_AT = 20;
-export default function NewsBoard({ items, newIds, ad = null }) {
+// [2026-12-01 추가] dense — PC 메인 새 배치(뉴스 먼저)에서 쓰는 촘촘한 모양
+//   재성님: "사용자 측면과 광고수익 두 마리 다 잡는 디자인으로" → 시안 확인 후 "적용해보자 일단"
+//   · 흘러가는 속보 띠를 뺌(바로 아래 제목과 같은 내용이라 겹침)
+//   · 맨 위 1건만 크게(관련주는 큰 칸 대신 작은 단추 줄), 나머지는 전부 한 줄씩 → 첫 화면에 뉴스가 많이 보임
+//   · 광고는 한 줄 목록 8건마다 1개, 최대 3개(DENSE_AD_EVERY · DENSE_AD_MAX) — 광고 칸 위에 "광고" 표시가 붙음(AdSlot)
+const DENSE_AD_EVERY = 8;
+const DENSE_AD_MAX = 3;
+export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
   // "몇 분 전"을 1분마다 다시 계산하기 위한 시계
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -223,8 +230,9 @@ export default function NewsBoard({ items, newIds, ad = null }) {
 
   if (!items?.length) return null;
   const [lead, ...others] = items;
-  const second = others.slice(0, 2);
-  const rest = others.slice(2);
+  const second = dense ? [] : others.slice(0, 2);
+  const rest = dense ? others : others.slice(2);
+  const adAt = (idx) => (dense ? idx > 0 && idx % DENSE_AD_EVERY === 0 && idx / DENSE_AD_EVERY <= DENSE_AD_MAX : idx === AD_TAPE_AT);
   const isNew = (n) => newIds?.has(n.id);
 
   const leadM = minutesAgo(lead.ts, now);
@@ -232,8 +240,8 @@ export default function NewsBoard({ items, newIds, ad = null }) {
   const leadT = splitTags(lead.headline);
 
   return (
-    <div className="nb">
-      <Crawl items={items} />
+    <div className={`nb ${dense ? "nb-dense" : ""}`}>
+      {!dense && <Crawl items={items} />}
 
       {/* ── 헤드라인: 가장 최근 1건 ── */}
       <article className={`nb-lead ${isFresh(leadM) ? "is-fresh" : ""} ${isNew(lead) ? "nb-arrive" : ""}`}>
@@ -248,11 +256,17 @@ export default function NewsBoard({ items, newIds, ad = null }) {
           </div>
           <h2 className="nb-lead-title">{leadT.text}</h2>
           {lead.summary && <p className="nb-lead-sum">{lead.summary}</p>}
+          {dense && <Chips n={lead} />}
           <div className="nb-actions">
             <OriginalLink n={lead} />
+            {dense && lead.theme && (
+              <a className="nb-themelink" href={`/themes?theme=${encodeURIComponent(lead.theme)}`}>
+                {lead.theme} 테마 전체 보기
+              </a>
+            )}
           </div>
         </div>
-        {lead.stocks?.length > 0 && (
+        {!dense && lead.stocks?.length > 0 && (
           <aside className="nb-lead-side" aria-label="관련 종목">
             <p className="nb-label">관련 종목</p>
             {/* [2026-10-26 변경] 종목 한 줄을 누르면 일봉 차트 창이 뜹니다
@@ -308,7 +322,7 @@ export default function NewsBoard({ items, newIds, ad = null }) {
         </div>
       )}
 
-      {ad}
+      {!dense && ad}
 
       {/* ── 나머지: 한 줄에 한 건, 누르면 펼침 ── */}
       {rest.length > 0 && (
@@ -321,7 +335,7 @@ export default function NewsBoard({ items, newIds, ad = null }) {
             const mHide = !showAll && idx >= MOBILE_TAPE;
             return (
               <Fragment key={n.id}>
-              {ad && idx === AD_TAPE_AT && (
+              {ad && adAt(idx) && (
                 <li className={`nb-adrow ${mHide ? "nb-mhide" : ""}`}>{ad}</li>
               )}
               <li className={`${isOpen ? "open" : ""} ${isNew(n) ? "nb-arrive" : ""} ${mHide ? "nb-mhide" : ""}`}>

@@ -4009,3 +4009,77 @@ p, li { text-wrap: pretty; }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .mh2-row.is-new { animation: none; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   [2026-12-01] PC 메인 새 배치 — "뉴스 먼저 + 광고 자리 재배치" (app/HomeClient.js · components/NewsBoard.js)
+   재성님: "사용자 측면과 광고수익 두 마리 다 잡는 디자인으로" → 시안 확인 후 "적용해보자 일단"
+     · 맨 위: 세계지도 요약 칸 대신 얇은 검은 띠 한 줄(.desk-pulse)
+     · 3칸 → 2칸: 뉴스(넓게) | 오른쪽 칸(광고 1 · 오늘의 예측 · 관심종목 · 급등주 · … · 따라오는 광고)
+     · 뉴스: 맨 위 1건만 크게, 나머지 한 줄씩 / 목록 중간 광고는 8건마다
+   휴대폰(760px 이하)은 건드리지 않습니다.
+   ══════════════════════════════════════════════════════════════════ */
+.desk-pulse { display: none; }
+.home-bottom-ad { max-width: 1040px; margin-top: 28px; }
+.surge-panel { padding: 14px 16px; }
+.surge-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+.surge-ico { color: var(--breaking); vertical-align: -1px; }
+.surge-sub { font-size: 12px; color: var(--ink-soft); }
+.surge-list { list-style: none; margin: 0; padding: 0; }
+.surge-list li { border-bottom: 1px solid var(--border); }
+.surge-list li:last-child { border-bottom: 0; }
+.surge-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.surge-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.surge-name { font-size: 14px; font-weight: 600; color: var(--ink); }
+.surge-row:hover .surge-name { color: var(--amber); }
+.surge-chg { font-size: 13.5px; font-weight: 700; }
+.surge-why { font-size: 12.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (min-width: 761px) {
+  /* 맨 위: 지도 요약 칸은 숨기고 얇은 띠만 */
+  .home-app > .brief-band { display: none; }
+  .desk-pulse { display: block; background: #17171a; color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  .desk-pulse-in { display: flex; align-items: center; justify-content: space-between; gap: 10px 28px; flex-wrap: wrap; min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
+  .desk-pulse-lead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .desk-pulse-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #ff8a93; white-space: nowrap; }
+  .desk-pulse-hot { padding: 0; border: 0; background: none; font: inherit; color: #fff; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; text-align: left; }
+  button.desk-pulse-hot { cursor: pointer; }
+  button.desk-pulse-hot:hover b, button.desk-pulse-hot[aria-pressed="true"] b { text-decoration: underline; text-underline-offset: 3px; }
+  .desk-pulse-hot b { color: #ffd166; font-weight: 700; }
+  .desk-pulse em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .desk-pulse em.up { color: #ff8a93; }
+  .desk-pulse em.down { color: #8fbcff; }
+  .desk-pulse-sub { font-size: 12.5px; color: #b9b9c0; white-space: nowrap; }
+  .desk-pulse-idx { display: flex; gap: 6px 20px; flex-wrap: wrap; font-size: 13px; }
+  .desk-pulse-idx small { font-size: 12.5px; color: #b9b9c0; }
+  .desk-pulse-idx b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .desk-pulse-idx span { white-space: nowrap; }
+  .home-main { padding-top: 18px; }
+
+  /* 거르기 단추(뉴스 칸 머리) */
+  .feed-pills { display: flex; gap: 6px; margin-left: 6px; }
+  .feed-pill { height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .feed-pill:hover { border-color: var(--amber); }
+  .feed-pill.on { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
+
+  /* 뉴스 맨 위 1건: 관련주는 작은 단추 줄 + 테마 링크 */
+  .nb-dense .nb-lead .nb-chips { margin-top: 12px; }
+  .nb-themelink { font-size: 13px; font-weight: 600; color: var(--amber); text-decoration: none; margin-left: 4px; }
+  .nb-themelink:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+/* 2칸 배치 — 태블릿 가로(861px)부터. 그보다 좁으면 예전처럼 한 줄로 쌓임 */
+@media (min-width: 861px) {
+  .home-grid.hg2 { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto 1fr; gap: 20px 24px; align-items: start; }
+  .home-grid.hg2 > .home-center { grid-column: 1; grid-row: 1 / span 2; }
+  .home-grid.hg2 > .home-left { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; position: static; align-self: start; }
+  .home-grid.hg2 > .home-right { grid-column: 2; grid-row: 2; position: static; align-self: stretch; }
+  .home-grid.hg2 .home-side-ad2 { display: block; }
+  /* 따라오는 광고(오른쪽 칸 맨 끝) — 구글 아래쪽 앵커 광고가 떠 있으면 제자리 */
+  .home-grid.hg2 .home-side-sticky { position: sticky; top: calc(76px + var(--nm-anchor-top, 0px)); }
+  html.nm-anchor-on .home-grid.hg2 .home-side-sticky { position: static; }
+}
+@media (min-width: 1500px) {
+  .home-grid.hg2 { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px 28px; }
+}
+/* 넓은 PC에서는 홈 본문이 화면 폭을 다 쓰므로(위 2026-10-28 규칙) 위쪽 띠도 같은 폭으로 맞춤 */
+@media (min-width: 1181px) { .desk-pulse .container-wide { max-width: none; } }

@@ -29,7 +29,7 @@ import NewsBoard from "../components/NewsBoard";
 import { HourTimeline } from "../components/MobileFeed";
 import MobileShorts from "../components/MobileShorts";
 import MobileChat from "../components/MobileChat";
-import MobileHome from "../components/MobileHome"; // [2026-11-03] 새 휴대폰 홈
+import MobileHome, { hottestTheme } from "../components/MobileHome"; // [2026-11-03] 새 휴대폰 홈 · [2026-12-01] PC 위쪽 띠도 같은 계산을 씀
 import MobileInsight from "../components/MobileInsight"; // [2026-11-03] 새 휴대폰 시장 탭(롱앤숏 참고)
 import { MOBILE_FEED } from "../lib/mobileLayout";
 import ThemeRadar from "../components/ThemeRadar";
@@ -382,6 +382,117 @@ function DailyMoversPanel() {
 // [2026-10-27 신설] 관심종목 칸 — 오른쪽 칸 맨 위.
 // 별표(☆)로 담은 종목의 오늘 등락률(quotes: 1분마다 받아오는 값)과 종목 페이지 링크.
 // 이름을 누르면 차트 창, "관심종목만 보기"를 누르면 아래 속보가 담은 종목 것만 남습니다.
+// [2026-12-01 신설] PC 메인 새 배치 — 맨 위 한 줄 띠 (세계지도 요약 칸 대신)
+//   재성님: 메인 화면을 "사용자 측면과 광고수익 두 마리 다 잡는 디자인으로" → 시안(뉴스 먼저) 확인 후 "적용해보자 일단"
+//   왼쪽: 지금 속보가 가장 많은 테마(휴대폰 홈과 같은 계산 — components/MobileHome.js hottestTheme) — 누르면 그 테마 속보만
+//   오른쪽: 코스피·코스닥·나스닥·다우·일본
+//   PC·태블릿에서만 보입니다(.desk-pulse). 휴대폰은 예전 그대로.
+const PULSE_IDX = [
+  ["kr", "코스피"],
+  ["kq", "코스닥"],
+  ["us-nasdaq", "나스닥"],
+  ["us-dow", "다우"],
+  ["jp", "일본"],
+];
+function DeskPulse({ items, brief, worldIndices, activeTheme, onPickTheme }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
+  const hot = useMemo(() => hottestTheme(items, now), [items, now]);
+  const idx = useMemo(() => {
+    const all = Array.isArray(worldIndices?.items) ? worldIndices.items : [];
+    return PULSE_IDX.map(([k, label]) => ({ label, it: all.find((x) => x.key === k) })).filter((x) => x.it);
+  }, [worldIndices]);
+  const d = brief?.domestic;
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  const pctText = (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}%`;
+  const tone = (v) => (num(v) ? (v > 0 ? "up" : v < 0 ? "down" : "") : "");
+  if (!hot && !d?.lead && !idx.length) return null;
+  return (
+    <section className="desk-pulse" aria-label="지금 속보 흐름과 지수">
+      <div className="container-wide desk-pulse-in">
+        <div className="desk-pulse-lead">
+          <span className="desk-pulse-lbl">
+            <i className="live-dot" aria-hidden="true" /> 지금 속보 흐름
+          </span>
+          {hot ? (
+            <>
+              <button type="button" className="desk-pulse-hot" onClick={() => onPickTheme(hot.theme)} aria-pressed={activeTheme === hot.theme} title={`${hot.theme} 속보만 보기`}>
+                지금 속보가 가장 많은 테마는 <b>{hot.theme}</b>
+                {num(hot.avg) && <em className={tone(hot.avg)}> {pctText(hot.avg)}</em>}
+              </button>
+              <span className="desk-pulse-sub">
+                {hot.scope} 속보 {hot.total}건 중 {hot.count}건
+              </span>
+            </>
+          ) : (
+            d?.lead && (
+              <span className="desk-pulse-hot">
+                {d.lead.before}
+                <b>{d.lead.highlight}</b>
+                {d.lead.after}
+              </span>
+            )
+          )}
+        </div>
+        {idx.length > 0 && (
+          <div className="desk-pulse-idx">
+            {idx.map(({ label, it }) => (
+              <span key={label}>
+                <small>{label}</small> <b>{num(it.close) ? it.close.toLocaleString("ko-KR", { maximumFractionDigits: 0 }) : "—"}</b>{" "}
+                {num(it.changePct) && <em className={tone(it.changePct)}>{pctText(it.changePct)}</em>}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// [2026-12-01 신설] 오늘 급등주 · 왜 올랐나 — 재성님: "급등주 감지해서 추려낼 수 있음?"
+//   오늘 속보에 나온 종목 가운데 +5% 넘게 오른 것을 많이 오른 순으로 5개, 그 종목이 나온 속보 제목과 함께.
+//   (속보에 나온 종목만 봅니다 — 시세는 사이트의 다른 숫자와 같은 15분 지연. 전 종목 훑기는 아직 아님)
+const SURGE_MIN = 5;
+function SurgePanel({ items }) {
+  const rows = useMemo(() => {
+    const seen = new Map();
+    for (const n of items || []) {
+      for (const s of n.stocks || []) {
+        if (typeof s.change !== "number" || s.change < SURGE_MIN || seen.has(s.code)) continue;
+        seen.set(s.code, { ...s, headline: n.headline, bad: Boolean(n.badCatalyst) });
+      }
+    }
+    return [...seen.values()].sort((a, b) => b.change - a.change).slice(0, 5);
+  }, [items]);
+  if (!rows.length) return null;
+  return (
+    <section className="panel surge-panel" aria-label="오늘 급등주와 관련 속보">
+      <div className="surge-head">
+        <span className="panel-label" style={{ margin: 0 }}>
+          <Flame size={12} className="surge-ico" /> 오늘 급등주
+        </span>
+        <span className="surge-sub">왜 올랐나</span>
+      </div>
+      <ul className="surge-list">
+        {rows.map((s) => (
+          <li key={s.code}>
+            <button type="button" className="surge-row" onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })} title={`${s.name} 일봉 차트 보기`}>
+              <span className="surge-top">
+                <span className="surge-name">{s.name}</span>
+                <LivePct value={s.change} digits={2} empty="—" className="surge-chg" />
+              </span>
+              <span className="surge-why">{String(s.headline || "").replace(/^(\s*[\[【][^\]】]{1,7}[\]】]\s*)+/, "")}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemove }) {
   return (
     <section className="panel watch-panel" aria-label="관심종목">
@@ -1174,6 +1285,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
   const visible = useMemo(() => {
     if (!filter) return items;
     if (filter.kind === "theme") return items.filter((n) => n.themes?.includes(filter.value));
+    // [2026-12-01] "급등 뉴스" — 관련주 가운데 +5% 넘게 오른 종목이 있는 속보만(휴대폰 홈의 같은 단추와 같은 기준)
+    if (filter.kind === "surge") return items.filter((n) => n.stocks?.some((s) => typeof s.change === "number" && s.change >= SURGE_MIN));
     if (filter.kind === "watch") {
       const codes = new Set(watch.list.map((s) => s.code));
       return items.filter((n) => n.stocks?.some((s) => codes.has(s.code)));
@@ -1235,6 +1348,15 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
       {/* [2026-10-19 신설] 남색 브리핑 밴드 — 오늘을 한 문장으로 요약하고,
           테마 히트맵과 세계 지수 띠를 함께 보여줍니다. 지도는 배경입니다.
           예전 components/WorldMarketMap.js(네모난 지도 위젯)가 여기로 흡수됐습니다. */}
+      {/* [2026-12-01] PC·태블릿: 세계지도 요약 칸 대신 얇은 한 줄 띠(DeskPulse) — 첫 화면에 뉴스가 바로 보이게.
+          아래 BriefingBand는 PC에서 숨김(app/globals.css "PC 메인 새 배치"). 휴대폰 시장 탭에서는 예전 그대로 보입니다. */}
+      <DeskPulse
+        items={items}
+        brief={brief}
+        worldIndices={worldIndices}
+        activeTheme={filter?.kind === "theme" ? filter.value : null}
+        onPickTheme={(t) => toggleFilter("theme", t)}
+      />
       <BriefingBand
         brief={brief}
         worldIndices={worldIndices}
@@ -1303,9 +1425,14 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
           <ThemeRadar items={items} onOpen={openThemeShorts} goText={MOBILE_FEED === "shorts" ? "넘겨보기" : "모아보기"} />
         </div>
 
-        <div className="home-grid">
-          {/* ── 왼쪽 칸 ── */}
-          <aside className="home-col home-left" aria-label="오늘의 예측과 광고">
+        {/* [2026-12-01] PC 메인 새 배치(hg2): 3칸 → 2칸. 뉴스 칸을 넓히고, 왼쪽 칸(광고 1 + 오늘의 예측)은 오른쪽 칸 맨 위로 올림.
+            두 번째 광고(따라오는 광고)는 오른쪽 칸 맨 끝으로 옮김 — 아래 home-right 끝부분. 배치는 globals.css 맨 아래 "PC 메인 새 배치". */}
+        <div className="home-grid hg2">
+          {/* ── 왼쪽 칸(PC에서는 오른쪽 칸 맨 위에 놓임) ── */}
+          <aside className="home-col home-left" aria-label="광고와 오늘의 예측">
+            <div className="desk-only home-side-ad">
+              <AdSlot kind="display" />
+            </div>
             <DailyOutlookBanner />
             {/* [2026-10-28] 재성님: "이쪽 칸 비우고 광고로 넣는게 낫지않아?" → 이어서
                 "hot테마를 아예 오른쪽으로 배치해버리면 안되나? 왼쪽 공간에는 지금처럼 긴 광고를 2개정도 넣고"
@@ -1320,23 +1447,13 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                 따라다니는 광고는 한 화면에 1개만 — 구글 아래쪽 앵커 광고가 떠 있는 동안에는 따라다니지 않고 제자리에 있음
                 (components/AnchorAdSpacer.js가 앵커가 떠 있는지 보고 html에 nm-anchor-on 표시를 붙임, globals.css 참고).
                 넓은 PC(3칸 화면)에서만 따라다니고, 노트북·태블릿에선 그냥 제자리 광고. */}
-            <div className="desk-only home-side-ad">
-              <AdSlot kind="display" />
-            </div>
-            <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
-              <AdSlot kind="display" />
-            </div>
           </aside>
 
           {/* ── 가운데 칸: 실시간 속보 ── */}
           <section className="home-col home-center" aria-label="실시간 속보">
             {/* [2026-10-29 추가] 종목 검색창 — 재성님: "홈에서 종목 검색도 할수있는걸 하나 만들어줘"
                 누르면 검색 창(components/StockSearch.js)이 열림. 휴대폰은 위 머리띠의 돋보기 단추를 씀 */}
-            <button type="button" className="home-search desk-only" onClick={() => openStockSearch()}>
-              <Search size={18} />
-              <span>종목명 · 초성 · 테마로 검색 — 관련 속보와 차트를 바로 확인</span>
-              <kbd>/</kbd>
-            </button>
+            {/* [2026-12-01] 큰 검색창은 뺌 — 위 머리띠의 "종목 검색" 단추(/ 글쇠)와 같은 기능이라 겹쳤고, 뉴스를 아래로 밀어냈음 */}
             <div className="panel feed-panel">
               <div className="live-head" ref={feedTopRef}>
                 {/* 화면의 대표 제목(h1) — 검색엔진과 화면 읽기 프로그램이 "이 페이지는
@@ -1355,6 +1472,18 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                   <span className="nb-dots" aria-hidden="true"><i /><i /><i /></span>
                   새 속보 받는 중
                 </span>
+                {/* [2026-12-01] 거르기 단추 — 휴대폰 홈과 같은 세 가지(PC·태블릿에서만 보임) */}
+                <div className="feed-pills desk-only" role="tablist" aria-label="속보 거르기">
+                  <button type="button" role="tab" aria-selected={!filter} className={`feed-pill ${!filter ? "on" : ""}`} onClick={() => setFilter(null)}>
+                    전체 속보
+                  </button>
+                  <button type="button" role="tab" aria-selected={filter?.kind === "watch"} className={`feed-pill ${filter?.kind === "watch" ? "on" : ""}`} onClick={() => setFilter({ kind: "watch", value: "관심종목" })}>
+                    내 관심종목
+                  </button>
+                  <button type="button" role="tab" aria-selected={filter?.kind === "surge"} className={`feed-pill ${filter?.kind === "surge" ? "on" : ""}`} onClick={() => setFilter({ kind: "surge", value: "급등 뉴스" })}>
+                    급등 뉴스
+                  </button>
+                </div>
                 <div className="watch-toggles">
                   {/* [2026-10-27] 휴대폰에서는 글자를 숨기고 아이콘만(.toggle-label) — 첫 화면 공간 확보 */}
                   <button
@@ -1418,7 +1547,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
               <div className="desk-only">
                 {/* [2026-10-28] PC 속보 목록 사이는 일반 광고(인피드 광고 단위는 휴대폰 모양으로 만들어서) */}
                 {/* [2026-10-29] 큰 상품 광고가 화면 반을 덮어 거슬린다는 재성님 의견 → 가로 띠 광고(banner)로 납작하게 */}
-                <NewsBoard items={visible} newIds={newIds} ad={<AdSlot kind="display" banner className="ad-in-feed" />} />
+                {/* [2026-12-01] dense: 맨 위 1건만 크게 + 나머지 한 줄씩, 광고는 8건마다 1개(최대 3개) — components/NewsBoard.js */}
+                <NewsBoard dense items={visible} newIds={newIds} ad={<AdSlot kind="display" banner className="ad-in-feed" />} />
               </div>
               <HourTimeline
                 items={visible}
@@ -1451,6 +1581,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
               onRemove={(s) => watch.toggle(s)}
             />
             {/* [2026-11-03 추가] 오늘 역사적 신고가 돌파 — 관심종목 바로 아래(재성님 요청). 휴대폰은 "시장" 탭에 보임 */}
+            {/* [2026-12-01] 오늘 급등주 · 왜 올랐나 (SurgePanel 설명 참고) */}
+            <SurgePanel items={items} />
             <AthBreakoutPanel />
             {/* 대표 종목(삼성전자·SK하이닉스) — 2026-10-26 추가, FlagshipStrip 설명 참고 */}
             <FlagshipStrip filter={filter} onPick={(name) => filterAndShow("stock", name)} />
@@ -1461,7 +1593,18 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             {/* [2026-10-28] HOT 테마 — 왼쪽 칸에서 이리로 옮김(왼쪽은 광고 자리) */}
             <HotThemePanel />
             <DailyMoversPanel />
+            {/* [2026-12-01] 따라오는 광고 — 왼쪽 칸에 있던 두 번째 광고를 오른쪽 칸 맨 끝으로.
+                칸의 맨 끝이라야 다른 칸을 덮지 않고, 긴 속보 목록을 내려가는 동안 화면 위쪽에 붙어 따라옵니다.
+                구글 아래쪽 앵커 광고가 떠 있으면 따라오지 않고 제자리에 있음(예전과 같은 규칙, globals.css). */}
+            <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
+              <AdSlot kind="display" />
+            </div>
           </aside>
+        </div>
+
+        {/* [2026-12-01] 맨 아래 추천 콘텐츠형 광고 — 속보를 끝까지 내려온 사람에게만 보이는 자리(PC·태블릿) */}
+        <div className="desk-only home-bottom-ad">
+          <AdSlot kind="multiplex" />
         </div>
 
         <AboutSiteSection />

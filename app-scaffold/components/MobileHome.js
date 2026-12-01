@@ -153,7 +153,7 @@ const PULSE_NAMES = { kr: "코스피", kq: "코스닥", "us-nasdaq": "나스닥"
 //   → 맨 위 한 문장을 "지금 속보가 가장 많이 나오는 테마"로 바꿨습니다.
 //     최근 1시간 속보를 세고(1시간 안에 테마 속보가 3건이 안 되면 오늘 전체로), 속보가 새로 들어올 때마다 바로 다시 셉니다.
 const HOT_WINDOW_MIN = 60;
-function hottestTheme(items, now) {
+export function hottestTheme(items, now) {
   const recent = items.filter((n) => {
     const m = minutesAgo(n.ts, now);
     return m !== null && m <= HOT_WINDOW_MIN;
