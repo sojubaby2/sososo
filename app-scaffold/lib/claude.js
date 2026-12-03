@@ -63,6 +63,8 @@ export async function askJson({ system, cacheSystem = false, user, maxTokens = 1
   try {
     const res = await fetch(API, {
       method: "POST",
+      // [2026-12-03 추가] 20초 안에 답이 없으면 끊고 아래 안전장치로 — 답 없이 붙잡혀 속보 처리가 통째로 멈추지 않게
+      signal: AbortSignal.timeout(20000),
       headers: headers(apiKey),
       body: JSON.stringify({
         model: MODEL_NEW,
@@ -93,6 +95,7 @@ export async function askJson({ system, cacheSystem = false, user, maxTokens = 1
   console.warn(`[claude] Haiku 5.5 실패 → 4.5로 다시 시도 (${stage}): ${newError}`);
   const res = await fetch(API, {
     method: "POST",
+    signal: AbortSignal.timeout(20000), // [2026-12-03 추가] 위와 같은 이유
     headers: headers(apiKey),
     body: JSON.stringify({
       model: MODEL_OLD,

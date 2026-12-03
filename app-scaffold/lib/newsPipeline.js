@@ -13,6 +13,7 @@
 import rawThemeData from "./themeData.json";
 import { SUBSIDIARY_MAP } from "./subsidiaryMap";
 import { fetchLatestAvailable } from "./krxOpenApi";
+import { getLatestDayRecords } from "./priceHistory"; // [2026-12-03] KRX가 답이 없을 때 쓸 저장본
 // [2026-10-29] AI 부르기는 lib/claude.js 한 곳에서(Haiku 5.5 + 실패 시 4.5 대체 + 비용 계량기 기록)
 import { askJson } from "./claude";
 
@@ -99,6 +100,49 @@ const UNIVERSE_CACHE_TTL_SECONDS = 60 * 10; // 10 minutes — KRX data doesn't m
 // the result (best-effort — a caching failure doesn't block the caller,
 // it just means the next call re-fetches). Returns
 // { companyList, priceMap, basDt } or null if KRX is unreachable/misconfigured.
+// [2026-12-03 고침] 재성님: "지금 뉴스속보가 안 올라오는 거 같은데"
+//   원인: 이 종목 목록은 10분마다 KRX에서 새로 받는데, 오늘 아침 KRX가 답을 안 주고 붙잡고 있었습니다.
+//         기다리는 시간 제한도, 대신 쓸 저장본도 없어서 속보 한 건 한 건이 60초씩 기다리다 전부 실패했습니다.
+//   → ① KRX는 최대 9초만 기다림  ② 안 되면 "마지막으로 성공한 목록"(7일 보관)을 씀
+//     ③ 그것도 없으면 패턴검색용으로 매일 저장해 둔 전 종목 시세(lib/priceHistory.js)에서 목록을 만듦
+//     ④ 대신 쓴 목록도 3분 동안 기억해서, 그 3분 동안은 속보마다 KRX를 다시 기다리지 않음
+//   종목 목록은 "어떤 종목이 있나"를 보는 용도라 하루 이틀 전 것이어도 매칭에는 지장이 없습니다
+//   (화면의 등락률은 따로 실시간 시세를 받아 표시하므로 영향 없음).
+const UNIVERSE_LAST_GOOD_KEY = "krx:universe:last";
+const UNIVERSE_LAST_GOOD_TTL_SECONDS = 7 * 24 * 60 * 60;
+const UNIVERSE_FALLBACK_TTL_SECONDS = 3 * 60;
+const KRX_WAIT_MS = 9000;
+
+function reviveUniverse(data) {
+  if (data && typeof data.companyList === "string" && Array.isArray(data.priceEntries) && data.priceEntries.length > 0) {
+    return { companyList: data.companyList, priceMap: new Map(data.priceEntries), basDt: data.basDt };
+  }
+  return null;
+}
+
+async function universeFallback(redis) {
+  // ② 마지막으로 성공한 목록
+  try {
+    const raw = await redis.get(UNIVERSE_LAST_GOOD_KEY);
+    const u = reviveUniverse(typeof raw === "string" ? JSON.parse(raw) : raw);
+    if (u) return { ...u, stale: "last-good" };
+  } catch {
+    // 다음 방법으로
+  }
+  // ③ 매일 저장해 둔 전 종목 시세에서 목록 만들기
+  try {
+    const { basDt, records } = await getLatestDayRecords(redis);
+    if (records.length > 0) {
+      const items = records.map((r) => ({ code: r.code, name: r.name, market: r.market === "KOSPI" ? "코스피" : r.market === "KOSDAQ" ? "코스닥" : r.market || "", price: r.c, changePct: null }));
+      const { companyList, priceMap } = buildUniverseFromKrx(items);
+      if (priceMap.size > 0) return { companyList, priceMap, basDt, stale: "history" };
+    }
+  } catch {
+    // 방법 없음
+  }
+  return null;
+}
+
 export async function getCachedUniverse(redis) {
   try {
     const cached = await redis.get(UNIVERSE_CACHE_KEY);
@@ -112,8 +156,26 @@ export async function getCachedUniverse(redis) {
     // corrupt/unreadable cache entry — fall through and fetch fresh
   }
 
-  const krx = await fetchAllStocksToday();
-  if (!krx) return null;
+  // ① KRX는 최대 9초만 기다림(그 안에 못 받으면 저장본으로)
+  let waitTimer;
+  const krx = await Promise.race([
+    fetchAllStocksToday().catch(() => null),
+    new Promise((resolve) => {
+      waitTimer = setTimeout(() => resolve(null), KRX_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(waitTimer);
+  if (!krx) {
+    const fb = await universeFallback(redis);
+    if (!fb) return null;
+    console.error(`getCachedUniverse: KRX 응답 없음 → 저장본 사용(${fb.stale}, 기준일 ${fb.basDt})`);
+    try {
+      await redis.set(UNIVERSE_CACHE_KEY, { companyList: fb.companyList, priceEntries: Array.from(fb.priceMap.entries()), basDt: fb.basDt }, { ex: UNIVERSE_FALLBACK_TTL_SECONDS });
+    } catch {
+      // 기억 못 해도 그냥 진행
+    }
+    return fb;
+  }
   const { companyList, priceMap } = buildUniverseFromKrx(krx.items);
 
   try {
@@ -121,6 +183,12 @@ export async function getCachedUniverse(redis) {
       UNIVERSE_CACHE_KEY,
       { companyList, priceEntries: Array.from(priceMap.entries()), basDt: krx.basDt },
       { ex: UNIVERSE_CACHE_TTL_SECONDS }
+    );
+    // 마지막으로 성공한 목록(7일 보관) — KRX가 답이 없을 때 대신 씀
+    await redis.set(
+      UNIVERSE_LAST_GOOD_KEY,
+      { companyList, priceEntries: Array.from(priceMap.entries()), basDt: krx.basDt },
+      { ex: UNIVERSE_LAST_GOOD_TTL_SECONDS }
     );
   } catch {
     // caching is best-effort — a failed write just means the next call

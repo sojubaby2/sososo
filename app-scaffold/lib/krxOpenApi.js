@@ -58,10 +58,22 @@ async function fetchKrxOpenApi(mktId, trdDd) {
   const endpoint = KRX_OPENAPI_ENDPOINT[mktId];
   const qs = new URLSearchParams({ basDd: trdDd, AUTH_KEY: authKey });
   const url = `${KRX_OPENAPI_BASE_URL}/${endpoint}?${qs.toString()}`;
-  const res = await fetch(url, {
-    headers: { AUTH_KEY: authKey },
-    cache: "no-store",
-  });
+  // [2026-12-03 추가] 기다리는 시간 제한(7초) — KRX가 답 없이 붙잡고 있으면 예전에는 끝없이 기다렸음
+  //   (2026-12-03 아침: 그 때문에 속보 처리가 통째로 60초씩 멈춰 속보가 1시간 반 동안 안 올라옴)
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 7000);
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: { AUTH_KEY: authKey },
+      cache: "no-store",
+      signal: ctl.signal,
+    });
+  } catch (err) {
+    throw new Error(`KRX 정식 API 응답 없음(7초 넘김 또는 연결 실패): ${String(err?.message || err).slice(0, 120)}`);
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) {
     const bodyText = await res.text().catch(() => "");
     throw new Error(`KRX 정식 API 오류 (status ${res.status}): ${bodyText.slice(0, 300)}`);
