@@ -34,6 +34,7 @@ import { themeFromSlug, slugOfTheme, themePath, themeKeyword } from "../../../li
 import { getRecentFeed, kstDateTimeText } from "../../../lib/recentFeed";
 import { decodeEntities } from "../../../lib/decodeEntities";
 import { memo } from "../../../lib/memoCache";
+import { extractThemes } from "../../../lib/todayBrief";
 
 // 화면을 요청 때마다 만듭니다(계산이 가벼움 — 파일에 있는 목록 + 메모리에 보관한 숫자).
 export const dynamic = "force-dynamic";
@@ -173,7 +174,9 @@ export default async function ThemeDetailPage({ params }) {
   const { kw, members, table } = v;
   const n = members.length;
 
-  const news = feed.filter((it) => Array.isArray(it.themes) && it.themes.includes(theme)).slice(0, NEWS_MAX);
+  // [2026-12-04 고침] 속보 한 건의 테마는 항목 바깥(it.themes)이 아니라 첫 번째 종목에 붙어 저장됩니다.
+  //   홈 화면과 같은 함수(extractThemes)로 읽어야 속보가 잡힙니다 — 처음엔 it.themes를 봐서 이 칸이 항상 비어 있었음.
+  const news = feed.filter((it) => extractThemes(it).includes(theme)).slice(0, NEWS_MAX);
 
   const group = groupOfTheme(theme);
   const siblings = allThemes()
