@@ -1,0 +1,392 @@
+// app/themes/[theme]/page.js
+//
+// [2026-12-04 신설] 테마별 전용 페이지 — 예) /themes/로봇
+//
+// 재성님: "네이버에 '로봇 관련주', '로봇 테마주'를 검색했을 때 AI 브리핑에 뉴스매매가 나오게 하고 싶다"
+//
+// 왜 만들었나
+//   지금까지 테마 화면은 주소가 /themes 하나뿐이라, 검색엔진이 보기엔 "로봇 관련주"에 딱 맞는 페이지가
+//   없었습니다(테마 250개가 한 페이지에 섞여 있음). AI 브리핑은 질문에 딱 맞는 답이 글로 적힌 페이지를
+//   가져다 쓰므로, 테마마다 "○○ 관련주는 무엇무엇입니다"가 글로 적힌 페이지를 따로 둡니다.
+//
+// 화면 구성(위에서부터)
+//   1. 제목 "○○ 관련주·테마주"와 바로 답이 되는 요약 글(종목 수, 종목 이름, 최근 등락률)
+//   2. 종목 표 — 종목(누르면 종목 페이지, 아래에 코드·시장), 1주일·1개월 등락률
+//   3. 최근 이 테마로 들어온 속보
+//   4. 자주 묻는 질문 3개(어떤 종목이 있나 / 대장주 / 최근 흐름)
+//   5. 같은 분야의 다른 테마로 가는 링크
+//
+// 데이터와 비용(늘어나는 비용 없음)
+//   · 종목 목록: lib/themeData.json(파일)
+//   · 등락률: 이미 있는 /api/theme-momentum 결과를 그대로 씀(서버 메모리에 10분 보관 → 저장소를 새로 읽지 않음)
+//   · 속보: 종목 페이지와 같은 피드(lib/recentFeed.js)를 5분 보관해서 같이 씀
+//   숫자를 못 받아와도 종목 목록과 설명 글은 그대로 뜹니다.
+//
+// 기존 /themes 화면은 그대로입니다. 이 페이지는 검색으로 들어오거나 테마 이름 링크를 눌렀을 때만 보입니다.
+
+import Link from "next/link";
+import { notFound, permanentRedirect } from "next/navigation";
+import Header from "../../../components/Header";
+import AdSlot from "../../../components/AdSlot";
+import { themeMembers, allThemes } from "../../../lib/stockDirectory";
+import { groupOfTheme } from "../../../lib/themeGroups";
+import { themeFromSlug, slugOfTheme, themePath, themeKeyword } from "../../../lib/themeSlug";
+import { getRecentFeed, kstDateTimeText } from "../../../lib/recentFeed";
+import { decodeEntities } from "../../../lib/decodeEntities";
+import { memo } from "../../../lib/memoCache";
+
+// 화면을 요청 때마다 만듭니다(계산이 가벼움 — 파일에 있는 목록 + 메모리에 보관한 숫자).
+export const dynamic = "force-dynamic";
+
+const SITE_URL = "https://newsmeme.co.kr";
+const TM_KEEP_MS = 10 * 60 * 1000;
+const FEED_KEEP_MS = 5 * 60 * 1000;
+const NEWS_MAX = 8;
+
+function safeDecode(value) {
+  const s = String(value || "");
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+// 테마 등락률(1주일·1개월). 실패하면 null — 화면은 숫자 없이 그대로 뜹니다.
+async function getMomentum() {
+  try {
+    return await memo("theme-page:tm", TM_KEEP_MS, async () => {
+      // cache: "no-store" — 받아 온 숫자를 따로 눌러 담아 두지 않게 함(오래된 숫자가 계속 나오는 일 방지). 10분 보관은 위 memo가 맡음.
+      const res = await fetch(`${SITE_URL}/api/theme-momentum`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error("theme-momentum " + res.status);
+      const d = await res.json();
+      if (!d || d.error || !Array.isArray(d.themeChanges)) throw new Error("theme-momentum: 빈 응답");
+      return d;
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function getFeed() {
+  try {
+    return await memo("theme-page:feed", FEED_KEEP_MS, async () => {
+      const items = await getRecentFeed();
+      if (!items.length) throw new Error("feed: 빈 응답"); // 빈 결과를 5분씩 붙잡지 않게
+      return items;
+    });
+  } catch {
+    return [];
+  }
+}
+
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+const pct = (v) => (isNum(v) ? `${v > 0 ? "+" : ""}${v.toFixed(1)}%` : "—");
+const dirClass = (v) => (!isNum(v) ? "flat" : v > 0 ? "up" : v < 0 ? "down" : "flat");
+
+function baseDayText(basDt) {
+  const d = String(basDt || "");
+  return /^\d{8}$/.test(d) ? `${Number(d.slice(4, 6))}월 ${Number(d.slice(6, 8))}일` : "";
+}
+
+// 주소 조각으로 테마를 찾음. 테마 이름을 그대로 넣은 주소(/themes/반도체(HBM))는 정식 주소로 보냄.
+function resolveTheme(param) {
+  const decoded = safeDecode(param).normalize("NFC");
+  const theme = themeFromSlug(decoded);
+  if (theme) return { theme, redirectTo: null };
+  const viaName = themeFromSlug(slugOfTheme(decoded));
+  if (viaName) return { theme: viaName, redirectTo: themePath(viaName) };
+  return { theme: null, redirectTo: null };
+}
+
+function buildView(theme, tm) {
+  const kw = themeKeyword(theme);
+  const members = themeMembers(theme);
+  const w = tm?.stockChanges1W || {};
+  const m = tm?.stockChanges1M || {};
+  const rows = members.map((s, i) => ({ ...s, order: i, w: isNum(w[s.code]) ? w[s.code] : null, m: isNum(m[s.code]) ? m[s.code] : null }));
+  const hasNumbers = rows.some((r) => r.w !== null || r.m !== null);
+  // 숫자가 있으면 1주일 등락률 높은 순, 없으면 자료에 적힌 순서 그대로
+  const table = hasNumbers
+    ? [...rows].sort((a, b) => (b.w ?? -Infinity) - (a.w ?? -Infinity) || a.order - b.order)
+    : rows;
+
+  const tc = (tm?.themeChanges || []).find((t) => t.theme === theme) || null;
+  const rankOf = (field) => {
+    if (!tc || !isNum(tc[field])) return null;
+    const list = (tm.themeChanges || []).filter((t) => isNum(t[field])).sort((a, b) => b[field] - a[field]);
+    const idx = list.findIndex((t) => t.theme === theme);
+    return idx < 0 ? null : { rank: idx + 1, total: list.length };
+  };
+  const top = (key, n) => rows.filter((r) => r[key] !== null).sort((a, b) => b[key] - a[key]).slice(0, n);
+
+  const kospi = members.filter((s) => s.market === "코스피").length;
+  const kosdaq = members.filter((s) => s.market === "코스닥").length;
+
+  return {
+    kw,
+    members,
+    table,
+    hasNumbers,
+    avgW: tc && isNum(tc.change1W) ? tc.change1W : null,
+    avgM: tc && isNum(tc.change1M) ? tc.change1M : null,
+    rankW: rankOf("change1W"),
+    topW: top("w", 3),
+    topM: top("m", 3),
+    kospi,
+    kosdaq,
+    baseDay: baseDayText(tm?.recentBasDt),
+  };
+}
+
+// 요약 글에 넣는 종목 이름 — 자료에 적힌 순서(앞쪽이 그 테마에서 먼저 꼽히는 종목)
+function leadNames(members, n) {
+  return members.slice(0, n).map((s) => s.name).join(", ");
+}
+
+const namesWithPct = (list, key) => list.map((r) => `${r.name}(${pct(r[key])})`).join(", ");
+
+export async function generateMetadata({ params }) {
+  const { theme } = resolveTheme(params.theme);
+  if (!theme) return {};
+  const kw = themeKeyword(theme);
+  const members = themeMembers(theme);
+  const n = members.length;
+  const title = `${kw} 관련주·테마주 ${n}종목 정리 — 대장주·등락률·속보 | 뉴스매매`;
+  const description = `${kw} 관련주는 ${leadNames(members, 5)}${n > 5 ? " 등" : ""} ${n}개 종목입니다. ${kw} 테마주의 종목별 1주일·1개월 등락률과 최근 관련 속보를 한 화면에 정리했습니다.`;
+  return {
+    title,
+    description,
+    keywords: [`${kw} 관련주`, `${kw} 테마주`, `${kw} 대장주`, `${kw} 주식`, `${kw} 수혜주`],
+    alternates: { canonical: themePath(theme) },
+    openGraph: { title: `${kw} 관련주·테마주 ${n}종목 정리`, description, type: "website" },
+  };
+}
+
+export default async function ThemeDetailPage({ params }) {
+  const { theme, redirectTo } = resolveTheme(params.theme);
+  if (!theme) notFound();
+  if (redirectTo) permanentRedirect(encodeURI(redirectTo)); // 한글 주소는 %로 바꿔서 보내야 오류가 안 남
+
+  const [tm, feed] = await Promise.all([getMomentum(), getFeed()]);
+  const v = buildView(theme, tm);
+  const { kw, members, table } = v;
+  const n = members.length;
+
+  const news = feed.filter((it) => Array.isArray(it.themes) && it.themes.includes(theme)).slice(0, NEWS_MAX);
+
+  const group = groupOfTheme(theme);
+  const siblings = allThemes()
+    .filter((t) => t !== theme && groupOfTheme(t) === group)
+    .sort((a, b) => Number(b.includes(kw)) - Number(a.includes(kw)))
+    .slice(0, 24);
+
+  // ── 글로 된 답(화면에도 보이고, 검색엔진용 구조화 자료에도 같은 글을 넣음) ──
+  const allNames = members.map((s) => s.name).join(", ");
+  const marketText = [v.kospi ? `코스피 ${v.kospi}개` : "", v.kosdaq ? `코스닥 ${v.kosdaq}개` : ""].filter(Boolean).join(", ");
+  const answerList = `${kw} 관련주는 ${allNames} 등 ${n}개 종목입니다${marketText ? `(${marketText})` : ""}.`;
+  const answerLeader =
+    `대장주는 정해진 기준이 있는 말이 아니라, 테마가 움직일 때 가장 먼저 가장 크게 오르는 종목을 가리킵니다.` +
+    (v.topM.length
+      ? ` ${v.baseDay ? `${v.baseDay} 종가 기준 ` : ""}최근 1개월 동안 ${kw} 테마에서 가장 많이 오른 종목은 ${namesWithPct(v.topM, "m")}입니다.`
+      : ` ${kw} 테마에서는 ${leadNames(members, 3)} 등이 먼저 꼽힙니다.`) +
+    ` 대장주는 재료와 시기에 따라 바뀝니다.`;
+  const answerTrend =
+    v.avgW !== null || v.avgM !== null
+      ? `${v.baseDay ? `${v.baseDay} 종가 기준으로 ` : ""}${kw} 테마주는 ` +
+        [v.avgW !== null ? `최근 1주일 평균 ${pct(v.avgW)}` : "", v.avgM !== null ? `최근 1개월 평균 ${pct(v.avgM)}` : ""].filter(Boolean).join(", ") +
+        ` 움직였습니다.` +
+        (v.rankW ? ` 1주일 등락률은 전체 ${v.rankW.total}개 테마 중 ${v.rankW.rank}위입니다.` : "") +
+        (v.topW.length ? ` 1주일 동안 가장 많이 오른 종목은 ${namesWithPct(v.topW, "w")}입니다.` : "")
+      : `지금은 등락률 자료를 불러오지 못했습니다. 잠시 뒤 다시 열면 1주일·1개월 등락률이 함께 보입니다.`;
+
+  const faq = [
+    { q: `${kw} 관련주에는 어떤 종목이 있나요?`, a: answerList },
+    { q: `${kw} 대장주는 어떤 종목인가요?`, a: answerLeader },
+    { q: `${kw} 테마주는 최근 얼마나 움직였나요?`, a: answerTrend },
+  ];
+
+  const pageUrl = `${SITE_URL}${themePath(theme)}`;
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "뉴스매매", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "테마별 종목정리", item: `${SITE_URL}/themes` },
+        { "@type": "ListItem", position: 3, name: `${kw} 관련주`, item: pageUrl },
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: `${kw} 관련주·테마주`,
+      numberOfItems: n,
+      itemListElement: members.map((s, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: s.name,
+        url: `${SITE_URL}/stock/${s.code}`,
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+  ];
+
+  const numCell = { textAlign: "right", whiteSpace: "nowrap", fontWeight: 600 };
+  const numHead = { textAlign: "right" };
+
+  return (
+    <div>
+      <Header />
+      <main className="stock-page">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+
+        <nav className="stock-crumb" aria-label="위치">
+          <Link href="/">홈</Link> › <Link href="/themes">테마별 종목정리</Link> › <span>{theme}</span>
+        </nav>
+
+        <header className="stock-head">
+          <div>
+            <h1>
+              {kw} 관련주·테마주
+              <span className="sc-mkt">{n}종목</span>
+            </h1>
+          </div>
+        </header>
+
+        <section className="panel stock-section">
+          <p className="stock-text">
+            <strong>{kw} 관련주</strong>는 {leadNames(members, 6)}
+            {n > 6 ? " 등" : ""} <strong>{n}개 종목</strong>입니다{marketText ? ` (${marketText})` : ""}.
+          </p>
+          {(v.avgW !== null || v.avgM !== null) && (
+            <p className="stock-text">
+              {v.baseDay ? `${v.baseDay} 종가 기준 ` : ""}
+              {kw} 테마주는{" "}
+              {v.avgW !== null && (
+                <>
+                  최근 1주일 평균 <b className={dirClass(v.avgW)}>{pct(v.avgW)}</b>
+                </>
+              )}
+              {v.avgW !== null && v.avgM !== null && ", "}
+              {v.avgM !== null && (
+                <>
+                  최근 1개월 평균 <b className={dirClass(v.avgM)}>{pct(v.avgM)}</b>
+                </>
+              )}{" "}
+              움직였습니다.
+              {v.rankW && ` 1주일 등락률은 전체 ${v.rankW.total}개 테마 중 ${v.rankW.rank}위입니다.`}
+            </p>
+          )}
+          {v.topW.length > 0 && (
+            <p className="stock-text muted" style={{ marginBottom: 0 }}>
+              1주일 동안 가장 많이 오른 종목: {namesWithPct(v.topW, "w")}
+            </p>
+          )}
+        </section>
+
+        <section className="panel stock-section">
+          <h2 className="stock-h2">
+            {kw} 관련주 전체 목록
+          </h2>
+          <div style={{ overflowX: "auto" }}>
+            <table className="stock-table">
+              <thead>
+                <tr>
+                  <th>종목</th>
+                  <th style={numHead}>1주일</th>
+                  <th style={numHead}>1개월</th>
+                </tr>
+              </thead>
+              <tbody>
+                {table.map((s) => (
+                  <tr key={s.code}>
+                    {/* 휴대폰에서 1개월 칸이 화면 밖으로 밀리지 않게, 코드·시장은 종목 이름 아래 작은 글씨로 넣음(칸 3개) */}
+                    <td>
+                      <Link prefetch={false} href={`/stock/${s.code}`} style={{ color: "var(--ink)", fontWeight: 600, textDecoration: "none" }}>
+                        {s.name}
+                      </Link>
+                      <div style={{ color: "var(--ink-soft)", fontSize: 12, marginTop: 2 }}>
+                        <span className="mono">{s.code}</span> · {s.market}
+                      </div>
+                    </td>
+                    <td className={`mono ${dirClass(s.w)}`} style={numCell}>{pct(s.w)}</td>
+                    <td className={`mono ${dirClass(s.m)}`} style={numCell}>{pct(s.m)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="stock-text muted" style={{ fontSize: 13, margin: "10px 0 0" }}>
+            {v.hasNumbers
+              ? `등락률은 ${v.baseDay ? `${v.baseDay} 종가까지의 ` : ""}1주일·1개월 누적 수치이며, 1주일 등락률이 높은 순서로 정렬했습니다. `
+              : ""}
+            종목 이름을 누르면 차트와 그 종목의 최근 속보를 볼 수 있습니다.
+          </p>
+        </section>
+
+        <AdSlot />
+
+        <section className="panel stock-section">
+          <h2 className="stock-h2">최근 {kw} 관련 속보</h2>
+          {news.length === 0 ? (
+            <p className="stock-text muted" style={{ marginBottom: 0 }}>
+              최근 이 테마로 들어온 속보가 없습니다. 새 속보는 <Link href="/">홈 실시간 속보</Link>에 먼저 뜹니다.
+            </p>
+          ) : (
+            <ul className="stock-news">
+              {news.map((it) => {
+                const names = (it.matches || []).map((x) => x.name).filter(Boolean).slice(0, 5);
+                return (
+                  <li key={it.id}>
+                    <a href={it.link} target="_blank" rel="noopener noreferrer" className="stock-news-title">
+                      {decodeEntities(it.title)}
+                    </a>
+                    <div className="stock-news-meta">
+                      <span className="mono">{kstDateTimeText(it.pubDate)}</span>
+                      {names.length > 0 && <span>관련 종목: {names.join(", ")}</span>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel stock-section">
+          <h2 className="stock-h2">자주 묻는 질문</h2>
+          {faq.map((f, i) => (
+            <div key={f.q} style={{ marginBottom: i === faq.length - 1 ? 0 : 16 }}>
+              <h3 style={{ fontSize: 15.5, fontWeight: 700, margin: "0 0 6px" }}>{f.q}</h3>
+              <p className="stock-text" style={{ marginBottom: 0 }}>{f.a}</p>
+            </div>
+          ))}
+        </section>
+
+        {siblings.length > 0 && (
+          <section className="panel stock-section">
+            <h2 className="stock-h2">{group} 분야의 다른 테마</h2>
+            <div className="chip-row" style={{ marginBottom: 0 }}>
+              {siblings.map((t) => (
+                <Link key={t} prefetch={false} className="chip" href={themePath(t)}>
+                  <span className="dot theme" />
+                  {t}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <p className="stock-disclaimer">
+          어떤 종목이 테마에 들어 있다는 것은 그 재료와 사업적으로 연결될 여지가 있다는 뜻이며, 실적에 반영된다는 보장이 아닙니다.
+          이 페이지는 테마 구성과 과거 등락률을 정리한 참고 자료이고 특정 종목의 매수·매도를 권하지 않습니다.{" "}
+          <Link href={`/themes?theme=${encodeURIComponent(theme)}`}>전체 테마 화면에서 보기</Link>
+        </p>
+      </main>
+    </div>
+  );
+}

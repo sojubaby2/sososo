@@ -21,6 +21,9 @@ import { THEME_GROUP_NAMES, groupOfTheme } from "../../lib/themeGroups";
 import { loadThemeMomentum } from "../../lib/themeMomentumClient";
 // [2026-11-18] 미국 테마 — 같은 화면에서 [한국 | 미국] 단추로 바꿔 보기. 미국 쪽 코드는 "미국"을 눌렀을 때만 내려받음.
 import dynamic from "next/dynamic";
+// [2026-12-04] 전체 테마 목록의 테마 이름을 테마별 전용 페이지(/themes/로봇 등)로 연결 — 검색엔진이 새 페이지를 찾아가는 길
+import Link from "next/link";
+import { themePath } from "../../lib/themeSlug";
 import { loadUsThemes, usThemesForKorean } from "../../lib/usThemesClient";
 const UsThemesPanel = dynamic(() => import("./UsThemesPanel"), { ssr: false, loading: () => <p className="ec-empty">미국 테마를 불러오는 중…</p> });
 
@@ -103,7 +106,10 @@ function ThemeDirectory() {
       <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
         {THEMES.map((t) => (
           <p key={t.theme} style={{ margin: "0 0 10px" }}>
-            <strong>{t.theme}</strong>{" "}
+            {/* [2026-12-04] 테마 이름 → 그 테마 전용 페이지. 글자 모양은 예전(굵은 글씨) 그대로 둠 */}
+            <Link href={themePath(t.theme)} prefetch={false} style={{ color: "inherit", textDecoration: "none" }}>
+              <strong>{t.theme}</strong>
+            </Link>{" "}
             <span>{t.stocks.map((s) => s.name).join(", ")}</span>
           </p>
         ))}

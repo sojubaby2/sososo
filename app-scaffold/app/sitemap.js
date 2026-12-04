@@ -23,6 +23,7 @@
 import { blogPosts } from "../lib/allBlogPosts";
 import { allStockCodes } from "../lib/stockDirectory";
 import { getMarketDates } from "../lib/marketDay";
+import { allThemeSlugs } from "../lib/themeSlug"; // [2026-12-04] 테마별 전용 페이지
 
 const SITE_URL = "https://newsmeme.co.kr";
 
@@ -114,5 +115,14 @@ export default async function sitemap() {
     marketPages = [];
   }
 
-  return [...staticPages, ...columnPages, ...marketPages, ...stockPages];
+  // [2026-12-04 추가] 테마별 전용 페이지(/themes/로봇 등 250개) — "○○ 관련주·테마주" 검색으로 들어오는 입구.
+  // 한글 주소는 사이트맵에 넣을 때 %로 바꿔 적어야 해서 encodeURI를 거칩니다.
+  const themePages = allThemeSlugs().map((slug) => ({
+    url: encodeURI(`${SITE_URL}/themes/${slug}`),
+    lastModified: now,
+    changeFrequency: "daily",
+    priority: 0.8,
+  }));
+
+  return [...staticPages, ...columnPages, ...themePages, ...marketPages, ...stockPages];
 }
