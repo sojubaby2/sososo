@@ -1459,7 +1459,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
         {/* [2026-11-03 신설] 휴대폰 "시장" 탭 — 카드 대시보드(components/MobileInsight.js).
             재성님이 보내 준 롱앤숏 화면 참고: 위쪽 글자 탭 줄 + 지수·예측·히트맵·수급·신고가·급등락·대표주 카드.
             시장 탭을 열었을 때만 그려서(PC·다른 탭에서는 자료를 받지 않음) 쓸데없는 요청을 막습니다. */}
-        {/* [2026-12-07] 시세를 끈 동안: 시장 탭은 가격 카드 대신 뉴스 열기 지도·주요 공시·일정(components/NoPricePanels.js) */}
+        {/* [2026-12-07] 시세를 끈 동안: 시장 탭은 가격 카드 대신 뉴스지도·주요 공시·일정(components/NoPricePanels.js) */}
         {MOBILE_FEED === "list" && mTab === "market" && !SHOW_PRICES && (
           <MobileNoPrice
             items={items}
@@ -1493,7 +1493,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
           <aside className="home-col home-left" aria-label="광고와 오늘의 예측">
             {/* [2026-12-07 저녁] 재성님: "좌측 광고 배치좀 잘해봐 지금 좀 이상해"
                 예전: 광고 2개가 맨 위에 붙어 있고, 따라오는 광고 아래에 칸이 또 있어서 내려가면 광고와 칸이 겹쳐 보였음.
-                지금: 뉴스 열기 지도 → 광고 → 내부자 매수 종목 → 따라오는 광고(맨 끝).
+                지금: 뉴스지도 → 광고 → 내부자 매수 종목 → 따라오는 광고(맨 끝).
                 따라오는 광고는 반드시 이 칸의 맨 마지막이어야 다른 칸과 겹치지 않습니다. */}
             {SHOW_PRICES ? (
               <>
@@ -1667,7 +1667,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             />
             {/* [2026-11-03 추가] 오늘 역사적 신고가 돌파 — 관심종목 바로 아래(재성님 요청). 휴대폰은 "시장" 탭에 보임 */}
             {/* [2026-12-01] 오늘 급등주 · 왜 올랐나 (SurgePanel 설명 참고) */}
-            {/* [2026-12-07] 시세를 끈 동안: 급등주·신고가·대표 종목(전부 가격) 대신 뉴스 열기 지도와 주요 공시 */}
+            {/* [2026-12-07] 시세를 끈 동안: 급등주·신고가·대표 종목(전부 가격) 대신 뉴스지도와 주요 공시 */}
             {SHOW_PRICES ? (
               <>
                 <SurgePanel items={items} onPick={(name) => filterAndShow("stock", name)} />
@@ -1678,7 +1678,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             ) : (
               <div className="desk-only np-right">
                 {/* [2026-12-07 저녁] 재성님이 정한 순서: 관심종목(위) → 요즘 뜨는 테마 → 앞으로 2주 투자 일정 → 오늘 주요 공시.
-                    테마 투표("뜨거울 테마")는 삭제, 뉴스 열기 지도는 왼쪽 칸으로 옮김 */}
+                    테마 투표("뜨거울 테마")는 삭제, 뉴스지도는 왼쪽 칸으로 옮김 */}
                 <TrendPanel />
                 <SchedulePanel />
                 <DisclosurePanel />

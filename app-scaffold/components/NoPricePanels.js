@@ -6,7 +6,7 @@
 //   (왜 뺐는지는 lib/priceMode.js 맨 위 설명 참고)
 //
 // 여기 있는 칸은 가격 자료를 한 줄도 쓰지 않습니다. 재료는 세 가지뿐입니다.
-//   1) 우리 속보(이미 홈 화면이 들고 있는 목록)           → 뉴스 열기 지도
+//   1) 우리 속보(이미 홈 화면이 들고 있는 목록)           → 뉴스지도
 //   2) 금융감독원 DART 공시(이미 있는 /api/disclosures)   → 오늘 주요 공시, 이번 주 일정
 //   3) 금융감독원 DART 공모주 일정(이미 있는 /api/ipo)    → 이번 주 일정
 //   + 선물·옵션 만기일은 달력 계산(매달 둘째 목요일, 3·6·9·12월은 동시 만기)
@@ -15,7 +15,7 @@
 // 비용: 새로 드는 것 없음. 공시·공모주 주소는 이미 다른 메뉴가 쓰던 것이고 서버가 저장해 둔 것을 돌려줍니다.
 //
 // 내보내는 것
-//   NewsHeatPanel   — 뉴스 열기 지도(테마별 속보 수, 한 시간 전과 비교)
+//   NewsHeatPanel   — 뉴스지도(테마별 속보 수, 한 시간 전과 비교)
 //   DisclosurePanel — 오늘 주요 공시(수주·자사주·증자·실적·최대주주 변경 등)
 //   SchedulePanel   — 이번 주 투자 일정(청약·공시 일정·만기일)
 //   TvTicker        — 해외 지수·환율·코인 띠(트레이딩뷰 위젯)
@@ -51,7 +51,7 @@ function useNow(everyMs = 60000) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 1) 뉴스 열기 지도
+// 1) 뉴스지도
 //   최근 1시간에 테마별로 속보가 몇 건 들어왔는지, 그 앞 1시간보다 늘었는지 줄었는지.
 //   최근 1시간에 속보가 너무 적으면(밤·주말) "오늘" 기준으로 바꿔 보여 줍니다.
 //   색은 가격의 빨강·파랑이 아니라 호박색 한 가지 — 진할수록 속보가 많은 테마.
@@ -95,10 +95,10 @@ export function NewsHeatPanel({ items, activeTheme = null, onPick }) {
   const level = (c) => (c >= top * 0.75 ? 4 : c >= top * 0.5 ? 3 : c >= top * 0.25 ? 2 : 1);
   const diffText = (d) => (d === null ? "" : d > 0 ? `+${d}` : d < 0 ? `${d}` : "같음");
   return (
-    <section className="panel np-panel" aria-label="뉴스 열기 지도">
+    <section className="panel np-panel" aria-label="뉴스지도">
       <div className="np-head">
         <h2 className="np-title">
-          <Flame size={13} className="np-ico" aria-hidden="true" /> 뉴스 열기 지도
+          <Flame size={13} className="np-ico" aria-hidden="true" /> 뉴스지도
         </h2>
         <Link href="/themes" className="np-more">
           전체 테마 →
