@@ -117,14 +117,27 @@ export async function GET(request) {
   // 참고. 아래 백필보다 먼저 돌려서, 혹시 시간이 부족해 뭔가 하나를
   // 걸러야 한다면 백필(그냥 과거 데이터를 더 쌓는 것)이 아니라 이쪽이
   // 우선되도록 함 — 사용자가 실제로 보는 화면이라 더 중요함.
+  //
+  // [2026-12-04 수정] 재성님: cron-job.org에서 "실패가 너무 많아 자동으로 꺼졌다(503)"는 메일이 옴.
+  //   이 주소는 지금 Cloudflare에서 도는데, 패턴 스캔은 3년 치 전 종목 시세를 한꺼번에 읽어 계산하는
+  //   일이라 Cloudflare가 허용하는 한도(메모리·계산 시간)를 넘깁니다. 한도를 넘기면 Cloudflare가
+  //   이 코드와 상관없이 503으로 끊어 버립니다(이 파일에는 503을 돌려주는 곳이 없음).
+  //   패턴 스캔은 이미 매시 15분에 Vercel 쪽에서 따로 돌고 있으므로(custom-worker.js의
+  //   PATTERNS_REFRESH_URL), Cloudflare에서는 건너뛰고 Vercel에서 불렸을 때만 돌립니다.
+  //   이렇게 하면 이 주소는 "오늘 시세 저장 + 과거 채우기"라는 가벼운 일만 하고 바로 끝납니다.
+  //   덤으로, 30분마다 저장소에서 전체 시세를 통째로 읽던 일이 없어져 저장소 전송량도 줄어듭니다.
   let patternsScanResult = "skipped";
-  try {
-    const result = await runPatternsScanAndCache(redis);
-    patternsScanResult = result.skipped
-      ? `건너뜀 (${result.reason})`
-      : `완료 (종목 ${result.stockCount}개, 패턴 ${result.patternCount}종)`;
-  } catch (err) {
-    patternsScanResult = "error: " + String(err.message || err);
+  if (!process.env.VERCEL) {
+    patternsScanResult = "건너뜀 (Cloudflare에서는 무거워서 생략 — 매시 15분 Vercel 쪽 실행이 담당)";
+  } else {
+    try {
+      const result = await runPatternsScanAndCache(redis);
+      patternsScanResult = result.skipped
+        ? `건너뜀 (${result.reason})`
+        : `완료 (종목 ${result.stockCount}개, 패턴 ${result.patternCount}종)`;
+    } catch (err) {
+      patternsScanResult = "error: " + String(err.message || err);
+    }
   }
 
   // 남은 시간 예산을 봐서 이번 사이클에 백필을 할지 정함 — 위 패턴 스캔이
