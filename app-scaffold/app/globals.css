@@ -4086,3 +4086,81 @@ p, li { text-wrap: pretty; }
 }
 /* 넓은 PC에서는 홈 본문이 화면 폭을 다 쓰므로(위 2026-10-28 규칙) 위쪽 띠도 같은 폭으로 맞춤 */
 @media (min-width: 1181px) { .desk-pulse .container-wide { max-width: none; } }
+
+/* ============================================================
+   [2026-12-07] 시세를 뺀 자리를 채우는 칸 (components/NoPricePanels.js)
+   재성님: "시세 일단 다 빼고 그 자리 채워봐" — 설명은 lib/priceMode.js
+   색은 가격의 빨강·파랑 대신 호박색 한 가지(속보 수). 진할수록 속보가 많습니다.
+   ============================================================ */
+.lp.lp-news {
+  font-family: var(--font-body); font-size: 11.5px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap;
+  color: var(--amber-tint-ink); background: var(--amber-tint); border-radius: 4px; padding: 1px 6px; margin: 0;
+}
+.nb-stk-pct.lp.lp-news { font-size: 12px; }
+
+.np-right, .np-left { display: flex; flex-direction: column; gap: 24px; }
+.np-panel { padding: 14px 16px; }
+.np-skel { min-height: 120px; opacity: 0.5; }
+.np-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.np-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+.np-ico { color: var(--amber); flex-shrink: 0; }
+.np-more { font-size: 12px; font-weight: 600; color: var(--ink-soft); text-decoration: none; white-space: nowrap; }
+.np-more:hover { color: var(--ink); }
+.np-sub { margin: 3px 0 10px; font-size: 12px; color: var(--ink-soft); }
+
+.np-heat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.np-tile {
+  min-width: 0; min-height: 58px; border: 0; border-radius: var(--r-md); padding: 8px 9px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 4px; font-family: inherit; color: var(--ink);
+  /* 밝은 화면·어두운 화면에서 같은 색(자료 색이라 화면 밝기를 따라 바꾸지 않음). 글자색은 칸마다 대비를 맞춤 */
+  background: #fbebd3; color: #16161a;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.np-tile.lv2 { background: #f8d49a; }
+.np-tile.lv3 { background: #f3b45c; }
+.np-tile.lv4 { background: #c2610a; color: #ffffff; }
+.np-tile:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+.np-tile[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.np-tile-name { font-size: 12.5px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; }
+.np-tile-num { display: flex; align-items: baseline; gap: 4px; }
+.np-tile-num b { font-size: 18px; font-weight: 700; line-height: 1; }
+.np-tile-num small { font-size: 11px; font-weight: 600; opacity: 0.85; white-space: nowrap; }
+
+.np-list { list-style: none; margin: 0; padding: 0; }
+.np-list li { border-top: 1px solid var(--border); }
+.np-list li:first-child { border-top: 0; }
+.np-row { display: flex; align-items: baseline; gap: 9px; padding: 9px 0; color: var(--ink); text-decoration: none; min-width: 0; }
+a.np-row:hover .np-row-body b { text-decoration: underline; }
+.np-tag {
+  flex-shrink: 0; font-size: 11px; font-weight: 700; white-space: nowrap; border-radius: 4px; padding: 1px 6px;
+  color: var(--amber-tint-ink); background: var(--amber-tint);
+}
+.np-tag.warn { color: var(--bad-tint-ink); background: var(--bad-tint); }
+.np-row-body { min-width: 0; font-size: 13.5px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.np-row-body b { font-weight: 600; }
+.np-row-text { color: var(--ink-muted); }
+.np-row-date { display: block; font-size: 11.5px; color: var(--ink-soft); margin-top: 1px; }
+.np-dday {
+  flex-shrink: 0; width: 38px; text-align: center; font-size: 11.5px; font-weight: 700; border-radius: 4px; padding: 1px 0;
+  color: var(--amber-tint-ink); background: var(--amber-tint);
+}
+.np-dday.now { color: #fff; background: var(--breaking); }
+
+/* 해외 시세 띠(트레이딩뷰 위젯) — 위젯이 뜨기 전에도 자리 높이를 잡아 화면이 밀리지 않게 */
+.np-tv { background: var(--surface); border-bottom: 1px solid var(--border); }
+.np-tv-in { display: flex; align-items: center; gap: 16px; min-height: 46px; }
+.np-tv-box { flex: 1; min-width: 0; min-height: 46px; }
+.np-tv-copy { font-size: 10.5px; line-height: 1.2; padding: 0 0 4px; text-align: right; }
+.np-tv-copy a { color: var(--ink-soft); text-decoration: none; }
+.np-tv-kr { flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); text-decoration: none; white-space: nowrap; }
+.np-tv-kr:hover { color: var(--ink); }
+@media (min-width: 1181px) { .np-tv .container-wide { max-width: none; } }
+
+/* 휴대폰 "시장" 탭 */
+.np-mobile { display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 24px; }
+.np-mobile .np-tv { border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+.np-mobile .np-tv-in { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.np-mobile .np-tv-kr { padding: 9px 12px; border-top: 1px solid var(--border); text-align: center; }
+.np-mobile .np-tile { min-height: 62px; }
+.np-mobile .np-row { padding: 11px 0; }
+@media (prefers-reduced-motion: reduce) { .np-tile { transition: none; } }

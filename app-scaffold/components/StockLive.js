@@ -12,6 +12,7 @@
 //   비용 0원(차트 창이 쓰던 주소를 같이 씀 — 서버에서 종목별 1분 저장).
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
 import StockInlineChart from "./StockInlineChart";
 import { syncCandlesWithQuotes } from "./StockChartModal";
 import { QUOTE_EVENT } from "../lib/quoteBus";
@@ -28,6 +29,7 @@ export function StockLiveProvider({ code, market = "", label, initialCandles = [
   useEffect(() => {
     let alive = true;
     const load = () => {
+      if (!SHOW_PRICES) return; // [2026-12-07] 시세를 끈 동안에는 받지 않음(lib/priceMode.js)
       if (document.visibilityState === "hidden") return;
       const qs = new URLSearchParams({ code, market });
       fetch(`/api/candles?${qs}`)
@@ -77,6 +79,7 @@ export function StockLiveProvider({ code, market = "", label, initialCandles = [
 // 맨 위 가격 한 줄
 export function StockLivePrice() {
   const { code, summary } = useContext(Ctx);
+  if (!SHOW_PRICES) return null; // [2026-12-07] 시세 끄기
   if (!summary) return <p className="stock-asof">시세를 받아오지 못했어요.</p>;
   return (
     <p className="stock-price">
@@ -100,6 +103,7 @@ export function StockLiveChart({ bars = 160 }) {
 // "한눈에 보기" 칸(숫자 + 설명 문장)
 export function StockLiveSummary() {
   const { summary, lines } = useContext(Ctx);
+  if (!SHOW_PRICES) return null; // [2026-12-07] 시세 끄기
   if (!summary) return null;
   const stats = [
     ["1주", summary.week],

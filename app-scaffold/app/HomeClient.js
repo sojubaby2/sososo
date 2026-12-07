@@ -47,6 +47,10 @@ import BriefingBand from "../components/BriefingBand";
 import { extractThemes } from "../lib/todayBrief";
 import { isPoliticalTheme } from "../lib/politicalThemes"; // [2026-11-17] 큰 테마 표를 홈에 싣지 않게
 import { loadThemeMomentum } from "../lib/themeMomentumClient";
+// [2026-12-07] 시세 끄기 — 재성님: "시세 일단 다 빼고 그 자리 채워봐" (설명: lib/priceMode.js)
+//   SHOW_PRICES가 false인 동안 이 화면은 가격 자료를 받지 않고, 빈자리를 components/NoPricePanels.js의 칸으로 채웁니다.
+import { SHOW_PRICES } from "../lib/priceMode";
+import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice } from "../components/NoPricePanels";
 // [2026-10-27 추가] 휴대폰 전용 홈 탭(속보·시장·관심) — lib/mobileTab.js 설명 참고
 import {
   HOME_TAB_REQUEST,
@@ -154,7 +158,7 @@ function toneOf(value) {
 // false로 바꾸면 맨 아래에 붙어 있을 때만 따라갑니다.
 
 
-function toCardShape(item, liveQuotes, pendingCodes) {
+function toCardShape(item, liveQuotes, pendingCodes, newsCounts) {
   const hasLegitimate = item.matches.some((m) => m.confidence === "confirmed" || m.confidence === "theme");
   const reasons = item.matches
     .map((m) => m.reason)
@@ -199,6 +203,8 @@ function toCardShape(item, liveQuotes, pendingCodes) {
         // [2026-10-29 전체 점검] 오늘 시세를 못 받은 종목은 등락률을 비워 둠 — 예전엔 기사 들어올 때 찍힌
         //   "전 거래일" 등락률(m.change)이 오늘 숫자처럼 보였음(속보 40건 밖의 오래된 기사 등).
         change: typeof live?.changePct === "number" ? live.changePct : null,
+        // [2026-12-07] 오늘 이 종목에 걸린 속보 수 — 시세를 끈 동안 등락률 자리에 "속보 N"으로 보임
+        newsCount: newsCounts?.get(m.code) || 0,
         // [2026-11-04] 아직 받는 중이면 빈칸 대신 반짝이는 자리(components/LivePct.js)
         pending: Boolean(pendingCodes?.has(m.code)) && typeof live?.changePct !== "number" && !live?.awaiting,
       };
@@ -779,8 +785,8 @@ function AboutSiteSection() {
       <p>
         뉴스매매는 장중·장 마감 뒤에 나오는 주식 뉴스와 주식 속보를 실시간으로 모아, 뉴스마다 관련주를 함께 보여주는
         주식 뉴스 사이트입니다. 회원가입이나 앱 설치 없이 누구나 무료로 볼 수 있고, 새 속보가 들어오면 화면을
-        새로 고치지 않아도 맨 위에 바로 나타납니다. 주식속보를 종목 이름이나 테마로 걸러 보고, 관련주의 현재가와
-        차트도 같은 화면에서 확인할 수 있습니다.
+        새로 고치지 않아도 맨 위에 바로 나타납니다. 주식속보를 종목 이름이나 테마로 걸러 보고, 그날 나온 주요 공시와
+        투자 일정도 같은 화면에서 확인할 수 있습니다.
       </p>
       <h2>오늘의 주식 뉴스를 한 화면에서</h2>
       <p>
@@ -827,6 +833,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
   useEffect(() => {
     let alive = true;
     const load = () => {
+      if (!SHOW_PRICES) return; // [2026-12-07] 시세 끄기 — 세계 지수를 받지 않음
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       fetch("/api/world-indices?v=4")
         .then((r) => (r.ok ? r.json() : null))
@@ -1067,6 +1074,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
   const watch = useWatchlist();
   const watchKey = watch.list.map((s) => `${s.code}.${String(s.market || "").includes("닥") ? "KQ" : "KS"}`).join(",");
   const quoteKeys = useMemo(() => {
+    if (!SHOW_PRICES) return []; // [2026-12-07] 시세 끄기 — 종목 등락률을 묻지 않음(아래 받아 오는 코드가 통째로 쉼)
     const syms = [];
     const seen = new Set();
     for (const sym of watchKey ? watchKey.split(",") : []) {
@@ -1094,6 +1102,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
 
   // ④ 이 기기에 기억해 둔 숫자 불러오기(오늘 것, 30분 이내만) — 서버가 넣어 준 값이 있으면 그게 먼저
   useEffect(() => {
+    if (!SHOW_PRICES) return; // [2026-12-07] 시세 끄기 — 기기에 남아 있던 옛 숫자도 불러오지 않음
     try {
       const saved = JSON.parse(localStorage.getItem(QUOTE_STORE_KEY) || "null");
       const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -1201,7 +1210,22 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
     };
   }, [quoteKey]);
 
-  const items = useMemo(() => rawItems.map((it) => toCardShape(it, quotesNow, quotePending)), [rawItems, quotesNow, quotePending]);
+  // [2026-12-07] 종목별 "오늘 걸린 속보 수" — 시세를 끈 동안 종목 옆에 등락률 대신 보여 줌
+  const newsCounts = useMemo(() => {
+    const m = new Map();
+    if (SHOW_PRICES) return m;
+    const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    for (const it of rawItems) {
+      const t = Date.parse(it.pubDate || "");
+      if (!Number.isFinite(t) || new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10) !== today) continue;
+      for (const mt of it.matches || []) if (mt?.code) m.set(mt.code, (m.get(mt.code) || 0) + 1);
+    }
+    return m;
+  }, [rawItems]);
+  const items = useMemo(
+    () => rawItems.map((it) => toCardShape(it, SHOW_PRICES ? quotesNow : null, SHOW_PRICES ? quotePending : null, newsCounts)),
+    [rawItems, quotesNow, quotePending, newsCounts]
+  );
 
   // [2026-10-19 추가] 테마나 종목을 누르면 아래 속보를 그것만 남깁니다.
   // filter: null | { kind: "theme" | "stock" | "watch", value: "해운" }
@@ -1362,13 +1386,20 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
         activeTheme={filter?.kind === "theme" ? filter.value : null}
         onPickTheme={(t) => toggleFilter("theme", t)}
       />
-      <BriefingBand
-        brief={brief}
-        worldIndices={worldIndices}
-        strip={strip}
-        activeTheme={filter?.kind === "theme" ? filter.value : null}
-        onThemeClick={(t) => toggleFilter("theme", t)}
-      />
+      {/* [2026-12-07] 시세를 끈 동안: 세계지도 지수 띠(야후 숫자) 대신 해외 시세 위젯 띠(트레이딩뷰가 직접 보여 줌) — PC·태블릿 */}
+      {SHOW_PRICES ? (
+        <BriefingBand
+          brief={brief}
+          worldIndices={worldIndices}
+          strip={strip}
+          activeTheme={filter?.kind === "theme" ? filter.value : null}
+          onThemeClick={(t) => toggleFilter("theme", t)}
+        />
+      ) : (
+        <div className="desk-only">
+          <TvTicker />
+        </div>
+      )}
 
       {/* [2026-10-26 전면 개편] 3칸 배치 — 왼쪽(예측·HOT 테마) / 가운데(속보) /
           오른쪽(대표 종목·전일 급등주). 스타일 설명은 app/globals.css의
@@ -1416,7 +1447,16 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
         {/* [2026-11-03 신설] 휴대폰 "시장" 탭 — 카드 대시보드(components/MobileInsight.js).
             재성님이 보내 준 롱앤숏 화면 참고: 위쪽 글자 탭 줄 + 지수·예측·히트맵·수급·신고가·급등락·대표주 카드.
             시장 탭을 열었을 때만 그려서(PC·다른 탭에서는 자료를 받지 않음) 쓸데없는 요청을 막습니다. */}
-        {MOBILE_FEED === "list" && mTab === "market" && (
+        {/* [2026-12-07] 시세를 끈 동안: 시장 탭은 가격 카드 대신 뉴스 열기 지도·주요 공시·일정(components/NoPricePanels.js) */}
+        {MOBILE_FEED === "list" && mTab === "market" && !SHOW_PRICES && (
+          <MobileNoPrice
+            items={items}
+            activeTheme={filter?.kind === "theme" ? filter.value : null}
+            onPickTheme={(t) => filterAndShow("theme", t)}
+            ad={<AdSlot kind="inFeed" className="ad-in-feed" />}
+          />
+        )}
+        {MOBILE_FEED === "list" && mTab === "market" && SHOW_PRICES && (
           <MobileInsight
             worldIndices={worldIndices}
             strip={strip}
@@ -1445,7 +1485,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
               <AdSlot kind="display" />
             </div>
-            <DailyOutlookBanner />
+            {/* [2026-12-07] 시세를 끈 동안: "오늘의 예측"(미국 시세로 만든 글) 대신 앞으로 2주 투자 일정 */}
+            {SHOW_PRICES ? <DailyOutlookBanner /> : <div className="desk-only np-left"><SchedulePanel /></div>}
             {/* [2026-10-28] 재성님: "이쪽 칸 비우고 광고로 넣는게 낫지않아?" → 이어서
                 "hot테마를 아예 오른쪽으로 배치해버리면 안되나? 왼쪽 공간에는 지금처럼 긴 광고를 2개정도 넣고"
                 → HOT 테마는 오른쪽 칸(대표 종목 아래)으로 옮기고, 왼쪽은 오늘의 예측 + 광고 2개.
@@ -1592,17 +1633,28 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             />
             {/* [2026-11-03 추가] 오늘 역사적 신고가 돌파 — 관심종목 바로 아래(재성님 요청). 휴대폰은 "시장" 탭에 보임 */}
             {/* [2026-12-01] 오늘 급등주 · 왜 올랐나 (SurgePanel 설명 참고) */}
-            <SurgePanel items={items} onPick={(name) => filterAndShow("stock", name)} />
-            <AthBreakoutPanel />
-            {/* 대표 종목(삼성전자·SK하이닉스) — 2026-10-26 추가, FlagshipStrip 설명 참고 */}
-            <FlagshipStrip filter={filter} onPick={(name) => filterAndShow("stock", name)} />
+            {/* [2026-12-07] 시세를 끈 동안: 급등주·신고가·대표 종목(전부 가격) 대신 뉴스 열기 지도와 주요 공시 */}
+            {SHOW_PRICES ? (
+              <>
+                <SurgePanel items={items} onPick={(name) => filterAndShow("stock", name)} />
+                <AthBreakoutPanel />
+                {/* 대표 종목(삼성전자·SK하이닉스) — 2026-10-26 추가, FlagshipStrip 설명 참고 */}
+                <FlagshipStrip filter={filter} onPick={(name) => filterAndShow("stock", name)} />
+              </>
+            ) : (
+              <div className="desk-only np-right">
+                <NewsHeatPanel items={items} activeTheme={filter?.kind === "theme" ? filter.value : null} onPick={(t) => toggleFilter("theme", t)} />
+                <DisclosurePanel />
+              </div>
+            )}
             {/* [2026-10-27] 광고 — 휴대폰 시장 탭에서만(PC 오른쪽 칸에는 광고를 넣지 않음) */}
             <div className="m-only m-market-ad">
               <AdSlot />
             </div>
             {/* [2026-10-28] HOT 테마 — 왼쪽 칸에서 이리로 옮김(왼쪽은 광고 자리) */}
-            <HotThemePanel />
-            <DailyMoversPanel />
+            {/* [2026-12-07] HOT 테마·전일 급등주는 거래소 시세라 시세를 끈 동안 쉼 */}
+            {SHOW_PRICES && <HotThemePanel />}
+            {SHOW_PRICES && <DailyMoversPanel />}
           </aside>
         </div>
 

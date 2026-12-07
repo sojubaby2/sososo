@@ -1,0 +1,365 @@
+"use client";
+
+// components/NoPricePanels.js
+//
+// [2026-12-07 신설] 시세를 뺀 자리를 채우는 칸들 — 재성님: "시세 일단 다 빼고 그 자리 채워봐"
+//   (왜 뺐는지는 lib/priceMode.js 맨 위 설명 참고)
+//
+// 여기 있는 칸은 가격 자료를 한 줄도 쓰지 않습니다. 재료는 세 가지뿐입니다.
+//   1) 우리 속보(이미 홈 화면이 들고 있는 목록)           → 뉴스 열기 지도
+//   2) 금융감독원 DART 공시(이미 있는 /api/disclosures)   → 오늘 주요 공시, 이번 주 일정
+//   3) 금융감독원 DART 공모주 일정(이미 있는 /api/ipo)    → 이번 주 일정
+//   + 선물·옵션 만기일은 달력 계산(매달 둘째 목요일, 3·6·9·12월은 동시 만기)
+//   + 해외 시세는 트레이딩뷰 위젯(트레이딩뷰가 자기 화면을 끼워 넣어 보여 주는 것 — 우리가 숫자를 받지 않음)
+//
+// 비용: 새로 드는 것 없음. 공시·공모주 주소는 이미 다른 메뉴가 쓰던 것이고 서버가 저장해 둔 것을 돌려줍니다.
+//
+// 내보내는 것
+//   NewsHeatPanel   — 뉴스 열기 지도(테마별 속보 수, 한 시간 전과 비교)
+//   DisclosurePanel — 오늘 주요 공시(수주·자사주·증자·실적·최대주주 변경 등)
+//   SchedulePanel   — 이번 주 투자 일정(청약·공시 일정·만기일)
+//   TvTicker        — 해외 지수·환율·코인 띠(트레이딩뷰 위젯)
+//   MobileNoPrice   — 휴대폰 "시장" 탭에서 위 칸들을 차례로 보여 줌
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Flame, FileText, CalendarDays } from "lucide-react";
+
+const HOUR = 60 * 60 * 1000;
+const KST = 9 * HOUR;
+const kstIso = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
+const mdText = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${WEEKDAY[d.getUTCDay()]}`;
+};
+
+function useNow(everyMs = 60000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(t);
+  }, [everyMs]);
+  return now;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 1) 뉴스 열기 지도
+//   최근 1시간에 테마별로 속보가 몇 건 들어왔는지, 그 앞 1시간보다 늘었는지 줄었는지.
+//   최근 1시간에 속보가 너무 적으면(밤·주말) "오늘" 기준으로 바꿔 보여 줍니다.
+//   색은 가격의 빨강·파랑이 아니라 호박색 한 가지 — 진할수록 속보가 많은 테마.
+// ─────────────────────────────────────────────────────────────
+const HEAT_MAX = 9;
+
+export function heatRows(items, now) {
+  const tsOf = (n) => Date.parse(n?.ts || "");
+  const count = (from, to) => {
+    const m = new Map();
+    let total = 0;
+    for (const n of items || []) {
+      const t = tsOf(n);
+      if (!Number.isFinite(t) || t < from || t >= to) continue;
+      total++;
+      for (const th of n.themes || []) m.set(th, (m.get(th) || 0) + 1);
+    }
+    return { m, total };
+  };
+  const cur = count(now - HOUR, now + 60000);
+  const hourly = cur.m.size >= 3;
+  if (hourly) {
+    const prev = count(now - 2 * HOUR, now - HOUR);
+    const rows = [...cur.m.entries()].map(([theme, c]) => ({ theme, count: c, diff: c - (prev.m.get(theme) || 0) }));
+    rows.sort((a, b) => b.count - a.count || b.diff - a.diff);
+    return { scope: "최근 1시간", hourly: true, total: cur.total, rows: rows.slice(0, HEAT_MAX) };
+  }
+  const today = kstIso(now);
+  const start = Date.parse(`${today}T00:00:00+09:00`);
+  const day = count(start, now + 60000);
+  const rows = [...day.m.entries()].map(([theme, c]) => ({ theme, count: c, diff: null }));
+  rows.sort((a, b) => b.count - a.count);
+  return { scope: "오늘", hourly: false, total: day.total, rows: rows.slice(0, HEAT_MAX) };
+}
+
+export function NewsHeatPanel({ items, activeTheme = null, onPick }) {
+  const now = useNow();
+  const heat = useMemo(() => heatRows(items, now), [items, now]);
+  if (!heat.rows.length) return null;
+  const top = heat.rows[0].count || 1;
+  const level = (c) => (c >= top * 0.75 ? 4 : c >= top * 0.5 ? 3 : c >= top * 0.25 ? 2 : 1);
+  const diffText = (d) => (d === null ? "" : d > 0 ? `+${d}` : d < 0 ? `${d}` : "같음");
+  return (
+    <section className="panel np-panel" aria-label="뉴스 열기 지도">
+      <div className="np-head">
+        <h2 className="np-title">
+          <Flame size={13} className="np-ico" aria-hidden="true" /> 뉴스 열기 지도
+        </h2>
+        <Link href="/themes" className="np-more">
+          전체 테마 →
+        </Link>
+      </div>
+      <p className="np-sub">
+        {heat.scope} 테마별 속보 수{heat.hourly ? " · 뒤 숫자는 1시간 전과 비교" : ""}
+      </p>
+      <div className="np-heat">
+        {heat.rows.map((r) => (
+          <button
+            key={r.theme}
+            type="button"
+            className={`np-tile lv${level(r.count)}`}
+            aria-pressed={activeTheme === r.theme}
+            onClick={() => onPick && onPick(r.theme)}
+            title={`${r.theme} 속보만 보기`}
+          >
+            <span className="np-tile-name">{r.theme}</span>
+            <span className="np-tile-num">
+              <b className="mono">{r.count}</b>
+              <small>건{r.diff !== null ? ` · ${diffText(r.diff)}` : ""}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// 공시·공모주 자료 받기(두 칸이 같이 씀 — 한 번만 받음)
+// ─────────────────────────────────────────────────────────────
+let sharedPromise = null;
+let sharedAt = 0;
+function loadShared() {
+  if (sharedPromise && Date.now() - sharedAt < 10 * 60 * 1000) return sharedPromise;
+  sharedAt = Date.now();
+  const get = (url) =>
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+  sharedPromise = Promise.all([get("/api/disclosures"), get("/api/ipo")]).then(([disc, ipo]) => ({ disc, ipo }));
+  return sharedPromise;
+}
+function useShared() {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    loadShared().then((d) => alive && setData(d));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return data;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 2) 오늘 주요 공시 — 주가에 영향이 큰 종류만 골라서(금융감독원 DART)
+// ─────────────────────────────────────────────────────────────
+const KEY_CATS = ["deal", "buyback", "free", "paid", "owner", "earn", "ma", "bond", "cut", "warn"];
+const DISC_MAX = 7;
+
+// "[기재정정]단일판매ㆍ공급계약체결(자율공시)" → "단일판매ㆍ공급계약체결"
+const cleanTitle = (t) =>
+  String(t || "")
+    .replace(/^\s*\[[^\]]*\]\s*/, "")
+    .replace(/\([^)]*공시[^)]*\)\s*$/, "")
+    .trim();
+
+export function DisclosurePanel() {
+  const data = useShared();
+  const rows = useMemo(() => {
+    const recent = Array.isArray(data?.disc?.recent) ? data.disc.recent : [];
+    const picked = recent.filter((r) => r?.cat && KEY_CATS.includes(r.cat.key) && r.name);
+    if (!picked.length) return { day: "", list: [] };
+    const day = picked[0].date; // 접수번호 순(최신 먼저)이라 맨 앞이 가장 최근 날짜
+    return { day, list: picked.filter((r) => r.date === day).slice(0, DISC_MAX) };
+  }, [data]);
+  if (!data) return <section className="panel np-panel np-skel" aria-hidden="true" />;
+  if (!rows.list.length) return null;
+  const today = kstIso(Date.now());
+  return (
+    <section className="panel np-panel" aria-label="주요 공시">
+      <div className="np-head">
+        <h2 className="np-title">
+          <FileText size={13} className="np-ico" aria-hidden="true" /> {rows.day === today ? "오늘 주요 공시" : `${mdText(rows.day)} 주요 공시`}
+        </h2>
+        <Link href="/disclosure" className="np-more">
+          공시 일정 →
+        </Link>
+      </div>
+      <p className="np-sub">수주 · 자사주 · 증자 · 실적 · 금융감독원 전자공시</p>
+      <ul className="np-list">
+        {rows.list.map((r) => (
+          <li key={r.rceptNo}>
+            <a className="np-row" href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${r.rceptNo}`} target="_blank" rel="noopener noreferrer" title="금융감독원 전자공시에서 원문 보기">
+              <span className={`np-tag ${r.cat.key === "warn" ? "warn" : ""}`}>{r.cat.label}</span>
+              <span className="np-row-body">
+                <b>{r.name}</b> <span className="np-row-text">{cleanTitle(r.title)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// 3) 이번 주 투자 일정 — 공모주 청약 + 공시에 적힌 일정 + 만기일(앞으로 14일)
+// ─────────────────────────────────────────────────────────────
+const SCHED_DAYS = 14;
+const SCHED_MAX = 7;
+
+// 매달 둘째 목요일 = 옵션 만기일. 3·6·9·12월은 선물·옵션 동시 만기일(네 마녀의 날).
+function expiryDays(fromIso, toIso) {
+  const out = [];
+  const start = new Date(`${fromIso}T00:00:00Z`);
+  for (let k = 0; k < 2; k++) {
+    const y = start.getUTCFullYear() + Math.floor((start.getUTCMonth() + k) / 12);
+    const m = (start.getUTCMonth() + k) % 12;
+    const first = new Date(Date.UTC(y, m, 1));
+    const day = 1 + ((4 - first.getUTCDay() + 7) % 7) + 7; // 둘째 목요일
+    const iso = new Date(Date.UTC(y, m, day)).toISOString().slice(0, 10);
+    if (iso >= fromIso && iso <= toIso) out.push({ date: iso, label: (m + 1) % 3 === 0 ? "선물·옵션 동시 만기일" : "옵션 만기일", hot: (m + 1) % 3 === 0 });
+  }
+  return out;
+}
+
+export function SchedulePanel() {
+  const data = useShared();
+  const today = kstIso(Date.now());
+  const rows = useMemo(() => {
+    const to = addDays(today, SCHED_DAYS);
+    const out = [];
+    for (const it of data?.ipo?.items || []) {
+      if (!it?.corpName) continue;
+      if (it.subEnd && it.subEnd >= today && it.subEnd <= to) {
+        const running = it.subStart && it.subStart <= today;
+        out.push({ date: running ? it.subEnd : it.subStart || it.subEnd, label: `${it.corpName} 공모주 청약${running ? " 마감" : " 시작"}`, href: "/ipo" });
+      }
+    }
+    for (const e of data?.disc?.events || []) {
+      if (!e?.date || e.date < today || e.date > to || !e.label) continue;
+      out.push({ date: e.date, label: e.name ? `${e.name} ${e.label}` : e.label, href: e.code ? `/stock/${e.code}` : "/disclosure" });
+    }
+    for (const x of expiryDays(today, to)) out.push({ ...x, href: null });
+    const seen = new Set();
+    return out
+      .filter((r) => r.date && !seen.has(r.date + r.label) && seen.add(r.date + r.label))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (b.hot ? 1 : 0) - (a.hot ? 1 : 0)))
+      .slice(0, SCHED_MAX);
+  }, [data, today]);
+  if (!data) return <section className="panel np-panel np-skel" aria-hidden="true" />;
+  if (!rows.length) return null;
+  const dday = (iso) => {
+    const n = Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+    return n <= 0 ? "오늘" : `D-${n}`;
+  };
+  return (
+    <section className="panel np-panel" aria-label="투자 일정">
+      <div className="np-head">
+        <h2 className="np-title">
+          <CalendarDays size={13} className="np-ico" aria-hidden="true" /> 앞으로 2주 투자 일정
+        </h2>
+        <Link href="/disclosure" className="np-more">
+          전체 →
+        </Link>
+      </div>
+      <p className="np-sub">청약 · 공시 일정 · 만기일</p>
+      <ul className="np-list">
+        {rows.map((r) => {
+          const d = dday(r.date);
+          const body = (
+            <>
+              <span className={`np-dday ${d === "오늘" ? "now" : ""}`}>{d}</span>
+              <span className="np-row-body">
+                <b>{r.label}</b>
+                <span className="np-row-date mono">{mdText(r.date)}</span>
+              </span>
+            </>
+          );
+          return (
+            <li key={r.date + r.label}>
+              {r.href ? (
+                <Link className="np-row" href={r.href}>
+                  {body}
+                </Link>
+              ) : (
+                <div className="np-row">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// 4) 해외 시세 띠 — 트레이딩뷰 무료 위젯
+//   트레이딩뷰가 자기 화면(틀)을 우리 페이지에 끼워 넣어 직접 보여 줍니다. 우리 서버는 숫자를 받지도 저장하지도 않습니다.
+//   조건: 위젯에 붙는 트레이딩뷰 표시·링크를 지우지 않기(아래 copyright 줄 — 지우면 안 됩니다).
+//   한국거래소 종목·지수(코스피·코스닥)는 위젯이 지원하지 않아 넣지 않았습니다.
+//   기호가 안 뜨는 것이 있으면 SYMBOLS에서 그 줄만 빼거나 바꾸면 됩니다.
+// ─────────────────────────────────────────────────────────────
+const TV_SYMBOLS = [
+  { proName: "FOREXCOM:NSXUSD", title: "나스닥 100" },
+  { proName: "FOREXCOM:SPXUSD", title: "S&P 500" },
+  { proName: "FOREXCOM:DJI", title: "다우" },
+  { proName: "FX_IDC:USDKRW", title: "달러/원" },
+  { proName: "BITSTAMP:BTCUSD", title: "비트코인" },
+  { proName: "OANDA:XAUUSD", title: "금" },
+];
+
+export function TvTicker() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || box.dataset.done) return undefined;
+    box.dataset.done = "1";
+    const dark = document.documentElement.getAttribute("data-theme") !== "light";
+    const s = document.createElement("script");
+    s.src = "https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js";
+    s.async = true;
+    s.innerHTML = JSON.stringify({
+      symbols: TV_SYMBOLS,
+      showSymbolLogo: false,
+      isTransparent: true,
+      displayMode: "regular",
+      colorTheme: dark ? "dark" : "light",
+      locale: "kr",
+    });
+    box.appendChild(s);
+    return undefined;
+  }, []);
+  return (
+    <section className="np-tv" aria-label="해외 지수·환율·코인 (트레이딩뷰 제공)">
+      <div className="container-wide np-tv-in">
+        <div className="tradingview-widget-container np-tv-box" ref={ref}>
+          <div className="tradingview-widget-container__widget" />
+          <div className="tradingview-widget-copyright np-tv-copy">
+            <a href="https://kr.tradingview.com/" rel="noopener nofollow" target="_blank">
+              해외 시세 · 트레이딩뷰 제공
+            </a>
+          </div>
+        </div>
+        <a className="np-tv-kr" href="https://finance.naver.com/sise/" target="_blank" rel="noopener noreferrer">
+          코스피 · 코스닥은 네이버 증권에서 보기 ↗
+        </a>
+      </div>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// 휴대폰 "시장" 탭 — 가격 카드(지수·히트맵·수급·급등락·대표주) 대신 위 칸들을 차례로
+// ─────────────────────────────────────────────────────────────
+export function MobileNoPrice({ items, activeTheme, onPickTheme, ad = null }) {
+  return (
+    <div className="np-mobile">
+      <TvTicker />
+      <NewsHeatPanel items={items} activeTheme={activeTheme} onPick={onPickTheme} />
+      <DisclosurePanel />
+      {ad && <div className="mi-ad">{ad}</div>}
+      <SchedulePanel />
+    </div>
+  );
+}

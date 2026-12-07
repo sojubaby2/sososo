@@ -161,7 +161,7 @@ function Chips({ n }) {
   return (
     <div className="chip-row nb-chips">
       {n.stocks.map((s) => (
-        <StockChip key={s.code} name={s.name} code={s.code} market={s.market} change={s.change} pending={s.pending} catalyst={s.catalyst} />
+        <StockChip key={s.code} name={s.name} code={s.code} market={s.market} change={s.change} pending={s.pending} catalyst={s.catalyst} news={s.newsCount} />
       ))}
     </div>
   );
@@ -286,7 +286,7 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
                   {s.name}
                   <span className="mono nb-stk-code">{s.code}</span>
                 </span>
-                <LivePct value={s.change} pending={s.pending} empty="—" className="nb-stk-pct" />
+                <LivePct value={s.change} pending={s.pending} empty="—" className="nb-stk-pct" news={s.newsCount} />
                 {lead.reasons?.[i] && <span className="nb-stk-why">{lead.reasons[i]}</span>}
               </button>
             ))}
@@ -353,7 +353,7 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
                   {lead0 ? (
                     <span className="nb-leadstk">
                       <span className="nm">{lead0.name}</span>
-                      <LivePct value={lead0.change} pending={lead0.pending} empty="—" />
+                      <LivePct value={lead0.change} pending={lead0.pending} empty="—" news={lead0.newsCount} />
                       {n.stocks.length > 1 && <span className="more mono">+{n.stocks.length - 1}</span>}
                     </span>
                   ) : (

@@ -32,6 +32,7 @@ import { StockLiveProvider, StockLivePrice, StockLiveChart, StockLiveSummary } f
 import WatchStar from "../../../components/WatchStar";
 import { getStock, peersOf } from "../../../lib/stockDirectory";
 import { fetchDailyCandles } from "../../../lib/candles";
+import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { getRecentFeed, newsForStock, kstDateTimeText } from "../../../lib/recentFeed";
 import { decodeEntities } from "../../../lib/decodeEntities";
 import { disclosuresForStock, categoryLabel, dartViewerUrl, kstTodayIso } from "../../../lib/disclosures";
@@ -57,7 +58,8 @@ function normCode(raw) {
 async function loadStock(code) {
   const dir = getStock(code);
   const [chart, feed, disc] = await Promise.all([
-    fetchDailyCandles(code, dir?.market || "").catch(() => null),
+    // [2026-12-07] 시세를 끈 동안에는 일봉(야후)을 받지 않음 — lib/priceMode.js
+    SHOW_PRICES ? fetchDailyCandles(code, dir?.market || "").catch(() => null) : null,
     getRecentFeed(),
     disclosuresForStock(code).catch(() => ({ recent: [], events: [] })),
   ]);
@@ -84,8 +86,8 @@ export async function generateMetadata({ params }) {
   if (!name && !chart) return {};
   const label = name || code;
   const themes = dir?.themes?.slice(0, 3).join("·");
-  const title = `${label}(${code}) 주가·관련 뉴스·테마 | 뉴스매매`;
-  const description = `${label}(${code}${market ? `, ${market}` : ""}) 일봉 차트와 최근 등락률, 이 종목이 걸린 최근 속보와 매칭 이유${
+  const title = SHOW_PRICES ? `${label}(${code}) 주가·관련 뉴스·테마 | 뉴스매매` : `${label}(${code}) 관련 뉴스·테마·공시 | 뉴스매매`;
+  const description = `${label}(${code}${market ? `, ${market}` : ""}) ${SHOW_PRICES ? "일봉 차트와 최근 등락률, " : ""}이 종목이 걸린 최근 속보와 매칭 이유${
     themes ? `, 관련 테마(${themes})` : ""
   }를 한 화면에 정리했습니다.`;
   return {
@@ -93,7 +95,7 @@ export async function generateMetadata({ params }) {
     description,
     alternates: { canonical: `/stock/${code}` },
     robots: dir ? undefined : { index: false, follow: true },
-    openGraph: { title: `${label}(${code}) 주가·관련 뉴스`, description, type: "website" },
+    openGraph: { title: SHOW_PRICES ? `${label}(${code}) 주가·관련 뉴스` : `${label}(${code}) 관련 뉴스·테마`, description, type: "website" },
   };
 }
 
@@ -128,16 +130,25 @@ export default async function StockPage({ params }) {
             {/* [2026-11-11] 가격·차트·한눈에 보기는 들어온 순간 새 숫자로 맞춤(components/StockLive.js) */}
             <StockLivePrice />
             {/* [2026-11-14 추가] 내 종목 분석기로 가는 단추 — 이 종목이 골라진 채로 열림(app/analyzer) */}
-            <Link className="stock-an-link" href={`/analyzer?code=${code}`}>
-              내 평단가로 손절·익절 기준 보기 →
-            </Link>
+            {SHOW_PRICES ? (
+              <Link className="stock-an-link" href={`/analyzer?code=${code}`}>
+                내 평단가로 손절·익절 기준 보기 →
+              </Link>
+            ) : (
+              /* [2026-12-07] 시세를 끈 동안: 가격·차트는 네이버 증권으로 보냄(링크만 — 숫자를 가져오지 않음) */
+              <a className="stock-an-link" href={`https://finance.naver.com/item/main.naver?code=${code}`} target="_blank" rel="noopener noreferrer">
+                현재가·차트는 네이버 증권에서 보기 ↗
+              </a>
+            )}
           </div>
           <WatchStar stock={{ code, name: label, market }} variant="big" />
         </header>
 
-        <section className="panel stock-section">
-          <StockLiveChart bars={Math.max(SHOW_BARS + 30, 160)} />
-        </section>
+        {SHOW_PRICES && (
+          <section className="panel stock-section">
+            <StockLiveChart bars={Math.max(SHOW_BARS + 30, 160)} />
+          </section>
+        )}
 
         {/* [2026-10-27] 광고 — 차트 아래 */}
         <AdSlot />

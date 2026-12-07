@@ -315,7 +315,7 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
               >
                 {s.catalyst && <AlertTriangle size={12} aria-label="악재" />}
                 <b>{s.name}</b>
-                <LivePct value={s.change} pending={s.pending} empty="—" />
+                <LivePct value={s.change} pending={s.pending} empty="—" news={s.newsCount} />
               </button>
             ))}
             {more > 0 && (

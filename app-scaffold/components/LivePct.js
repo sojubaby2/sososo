@@ -13,10 +13,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
-export default function LivePct({ value, pending = false, digits = 1, empty = null, icon = false, className = "" }) {
+// [2026-12-07] 시세를 끈 동안(lib/priceMode.js SHOW_PRICES = false)에는 등락률 대신 "속보 N"을 보여 줍니다.
+//   news: 그 종목에 오늘 걸린 속보 수(넘겨 주지 않은 자리는 아무것도 안 그림 — "—"도 안 나옴).
+export default function LivePct({ value, pending = false, digits = 1, empty = null, icon = false, className = "", news = null }) {
+  if (!SHOW_PRICES) {
+    return isNum(news) && news > 0 ? (
+      <span className={`lp lp-news ${className}`} title={`오늘 이 종목에 걸린 속보 ${news}건`}>
+        속보 {news}
+      </span>
+    ) : null;
+  }
+  return <LivePctNumber value={value} pending={pending} digits={digits} empty={empty} icon={icon} className={className} />;
+}
+
+function LivePctNumber({ value, pending, digits, empty, icon, className }) {
   const has = isNum(value);
   const prev = useRef(value);
   const [flash, setFlash] = useState("");
