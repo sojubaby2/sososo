@@ -33,8 +33,9 @@ function PlanChart({ candles, plan, mode }) {
 
   const levels = [
     { key: "avg", price: plan.avg, label: "내 평단", cls: "an-l-avg" },
-    { key: "stop", price: plan.stop, label: "손절 기준", cls: "an-l-stop" },
-    { key: "target", price: plan.target, label: "익절 기준", cls: "an-l-target" },
+    // [2026-12-07] 기준 가격이 평단보다 높은 "손절", 평단보다 낮은 "익절"은 말이 안 맞아 이름을 바꿔 부름(lib/positionPlan.js 설명 참고)
+    { key: "stop", price: plan.stop, label: plan.stopAboveAvg ? "매도 기준" : "손절 기준", cls: "an-l-stop" },
+    { key: "target", price: plan.target, label: plan.targetBelowAvg ? "반등 매도 기준" : "익절 기준", cls: "an-l-target" },
     ...plan.adds.map((a) => ({ key: `add${a.step}`, price: a.price, label: `${a.step}차 물타기`, cls: "an-l-add" })),
     ...(plan.guard ? [{ key: "guard", price: plan.guard.price, label: "수익 지킴선", cls: "an-l-add" }] : []),
   ];
@@ -72,7 +73,7 @@ function PlanChart({ candles, plan, mode }) {
   const tone = mode === "stop" ? "an-p-stop" : mode === "target" ? "an-p-target" : "an-p-add";
 
   return (
-    <svg className="an-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`최근 일봉과 손절 기준 ${won(plan.stop)}원, 익절 기준 ${won(plan.target)}원`}>
+    <svg className="an-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`최근 일봉과 ${plan.stopAboveAvg ? "매도 기준" : "손절 기준"} ${won(plan.stop)}원, ${plan.targetBelowAvg ? "반등 매도 기준" : "익절 기준"} ${won(plan.target)}원`}>
       <rect className="an-zone" x={zoneX} y={PT} width={W - PR - zoneX} height={H - PT - PB} rx="6" />
       <text className="an-zone-t" x={W - PR - 10} y={PT + 24} textAnchor="end">
         도달 예시
@@ -309,6 +310,10 @@ export default function AnalyzerClient() {
 
   const H = HORIZONS[horizon];
   const thirdLabel = plan && !plan.losing ? "수익 지킴" : "물타기";
+  // [2026-12-07] 재성님: "평단보다 높은 가격인데 왜 손절이라고 나오냐" → 평단보다 높으면 "매도 기준"으로 부름.
+  //   반대로 익절 기준이 평단보다 낮으면(크게 물린 종목) "반등 매도 기준"으로 부름. 가격은 그대로, 이름만 바뀜.
+  const stopName = plan && plan.stopAboveAvg ? "매도 기준" : "손절 기준";
+  const targetName = plan && plan.targetBelowAvg ? "반등 매도 기준" : "익절 기준";
 
   return (
     <main className="an-page">
@@ -386,23 +391,23 @@ export default function AnalyzerClient() {
 
           <p className={`an-verdict ${plan.belowStop ? "bad" : plan.losing ? "warn" : "good"}`}>
             {plan.belowStop
-              ? `지금 가격이 손절 기준(${wonKo(plan.stop)}) 아래에 있어요.`
+              ? `지금 가격이 ${stopName}(${wonKo(plan.stop)}) 아래에 있어요.`
               : plan.losing
-                ? `손실 구간이에요. 본전까지 ${sign(plan.breakevenNeedPct)} 올라야 하고, 손절 기준까지는 ${sign(plan.stopFromCurPct)} 남았어요.`
-                : `수익 구간이에요. 익절 기준까지 ${sign(plan.targetFromCurPct)}, 손절 기준까지 ${sign(plan.stopFromCurPct)} 거리예요.`}
+                ? `손실 구간이에요. 본전까지 ${sign(plan.breakevenNeedPct)} 올라야 하고, ${stopName}까지는 ${sign(plan.stopFromCurPct)} 남았어요.`
+                : `수익 구간이에요. ${targetName}까지 ${sign(plan.targetFromCurPct)}, ${stopName}까지 ${sign(plan.stopFromCurPct)} 거리예요.`}
           </p>
 
           <div className="an-tabs" role="tablist" aria-label="기준 가격">
             <button type="button" role="tab" aria-selected={mode === "stop"} className={`an-tab stop ${mode === "stop" ? "on" : ""}`} onClick={() => setMode("stop")}>
               <span className="an-tab-k">
-                <ShieldAlert size={14} aria-hidden="true" /> 손절 기준
+                <ShieldAlert size={14} aria-hidden="true" /> {stopName}
               </span>
               <span className="an-tab-v mono">{won(plan.stop)}</span>
               <span className="an-tab-s mono"><i>현재가 대비 </i>{sign(plan.stopFromCurPct)}</span>
             </button>
             <button type="button" role="tab" aria-selected={mode === "target"} className={`an-tab target ${mode === "target" ? "on" : ""}`} onClick={() => setMode("target")}>
               <span className="an-tab-k">
-                <TrendingUp size={14} aria-hidden="true" /> 익절 기준
+                <TrendingUp size={14} aria-hidden="true" /> {targetName}
               </span>
               <span className="an-tab-v mono">{won(plan.target)}</span>
               <span className="an-tab-s mono"><i>현재가 대비 </i>{sign(plan.targetFromCurPct)}</span>
@@ -420,12 +425,22 @@ export default function AnalyzerClient() {
             <p className="an-headline">
               {mode === "stop" && (
                 <>
-                  <b className="an-c-stop">{wonKo(plan.stop)}</b> 아래로 내려가면 손절 기준
+                  <b className="an-c-stop">{wonKo(plan.stop)}</b> 아래로 내려가면 {stopName}
+                  {plan.stopAboveAvg && (
+                    <span style={{ display: "block", fontSize: 13.5, fontWeight: 500, color: "var(--ink-muted)", marginTop: 4 }}>
+                      내 평단({wonKo(plan.avg)})보다 높은 가격이라, 여기서 팔아도 {sign(plan.stopFromAvgPct)} 수익이에요. 손해를 끊는 선이 아니라 번 돈을 지키는 선입니다.
+                    </span>
+                  )}
                 </>
               )}
               {mode === "target" && (
                 <>
-                  <b className="an-c-target">{wonKo(plan.target)}</b>에 닿으면 익절 기준
+                  <b className="an-c-target">{wonKo(plan.target)}</b>에 닿으면 {targetName}
+                  {plan.targetBelowAvg && (
+                    <span style={{ display: "block", fontSize: 13.5, fontWeight: 500, color: "var(--ink-muted)", marginTop: 4 }}>
+                      내 평단({wonKo(plan.avg)})보다 낮은 가격이라, 여기서 팔면 {sign(plan.targetFromAvgPct)} 손실이에요. 수익을 내는 선이 아니라 반등했을 때 손실을 줄이는 선입니다.
+                    </span>
+                  )}
                 </>
               )}
               {mode === "add" &&
@@ -502,7 +517,7 @@ export default function AnalyzerClient() {
               </li>
               <li>
                 <b>손절 기준</b>: 지지선보다 하루 평균 움직임의 절반만큼 아래예요. 지금 가격과 너무 가까우면 평균 움직임의 {H.k}배 아래로 잡고, 너무 멀면 현재가의 -
-                {Math.round(H.maxLoss * 100)}%에서 자릅니다.
+                {Math.round(H.maxLoss * 100)}%에서 자릅니다. 내 평단이 아니라 지금 가격과 차트로 잡기 때문에, 수익이 많이 난 종목은 이 가격이 평단보다 높게 나옵니다. 그럴 때는 &ldquo;매도 기준&rdquo;이라고 표시해요.
               </li>
               <li>
                 <b>익절 기준</b>: 저항선이에요. 손절까지 거리의 1.5배보다 가까우면 그만큼으로 늘리고, 현재가의 +{Math.round(H.maxLoss * 200)}%를 넘으면 거기서 자릅니다.
