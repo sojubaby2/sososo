@@ -97,7 +97,14 @@ async function collect(last) {
   await mapLimit(corps, 4, async ([corpCode, items]) => {
     if (Date.now() - t0 > BUDGET_MS) return;
     const j = await dartGet("elestock.json", { corp_code: corpCode }, 0);
-    if (!j) return; // 못 받음 → 다음에 다시
+    if (!j) {
+      // 못 받음(시간 초과 등) → 다음에 다시. 단, 신고 내역이 아주 긴 큰 회사는 매번 시간 초과가 나므로 몇 번 해 보고 그만둠.
+      for (const it of items) {
+        const tries = (typeof done[it.rceptNo] === "number" && done[it.rceptNo] < 0 ? -done[it.rceptNo] : 0) + 1;
+        done[it.rceptNo] = tries >= MAX_TRIES ? 1 : -tries;
+      }
+      return;
+    }
     const all = j.status === "000" && Array.isArray(j.list) ? j.list : [];
     for (const it of items) {
       const hits = all.filter((e) => String(e.rcept_no) === it.rceptNo);

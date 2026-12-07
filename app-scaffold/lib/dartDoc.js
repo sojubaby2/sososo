@@ -220,7 +220,7 @@ function valuesAfter(cells, labelRe, needSub) {
       j++;
     }
     const vals = [];
-    while (j < cells.length && vals.length < 6 && isValueCell(cells[j])) vals.push(cells[j++]);
+    while (j < cells.length && vals.length < 7 && isValueCell(cells[j])) vals.push(cells[j++]);
     if (vals.length >= 2) return vals;
   }
   return null;
@@ -240,7 +240,10 @@ function yoyOf(cur, prev, pctCell) {
   return {};
 }
 
-// 영업(잠정)실적: 매출액 | 당해실적 | 이번 | 직전 분기 | 직전 대비% | 전년 같은 분기 | 전년 대비%
+// 영업(잠정)실적 — 실제 양식(2026-12-07 실제 공시로 확인)은 숫자 칸이 7개입니다.
+//   매출액 | 당해실적 | ①이번 | ②직전 | ③직전 대비 증감율 | ④흑자적자전환여부 | ⑤전년 같은 기간 | ⑥전년 대비 증감율 | ⑦흑자적자전환여부
+//   (옛 양식은 전환여부 칸이 없어 5개: 이번 | 직전 | 직전 대비% | 전년 | 전년 대비%)
+//   월별 매출만 따로 알리는 공시(카지노·자동차 판매 등)는 이 표가 전부 "-"라서 요약이 붙지 않습니다.
 export function parseEarnings(cells) {
   const unit = unitOf(cells) || 1e6; // 양식 기본 단위는 백만원
   const pick = (re) => {
@@ -248,8 +251,11 @@ export function parseEarnings(cells) {
     if (!v) return null;
     const cur = numOf(v[0]);
     if (cur === null) return null;
-    const prevYear = v.length >= 4 ? numOf(v[3]) : null;
-    return { cur: cur * unit, ...yoyOf(cur, prevYear, v.length >= 5 ? v[4] : "") };
+    const wide = v.length >= 7;
+    const prevYear = numOf(wide ? v[4] : v[3]);
+    const pctCell = (wide ? v[5] : v[4]) || "";
+    const turn = wide ? v[6] || "" : "";
+    return { cur: cur * unit, ...yoyOf(cur, prevYear, NOTE.test(norm(turn)) ? turn : pctCell) };
   };
   const rev = pick(/^매출액$/);
   const op = pick(/^영업이익$/);

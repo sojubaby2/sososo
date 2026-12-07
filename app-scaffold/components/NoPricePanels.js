@@ -167,7 +167,7 @@ const CAT_LABEL = {
   buyback: "자사주",
   free: "무상증자",
   paid: "유상증자",
-  owner: "최대주주 변경",
+  owner: "최대주주", // [2026-12-07] 꼬리표 너비를 맞추려고 짧게("최대주주 변경" → "최대주주")
   earn: "실적",
   ma: "합병·분할",
   bond: "사채 발행",
@@ -211,13 +211,14 @@ export function DisclosurePanel() {
         </Link>
       </div>
       <p className="np-sub">수주 · 실적은 숫자 한 줄 요약 · 금융감독원 전자공시</p>
-      <ul className="np-list">
+      <ul className="np-list np-cols">
         {rows.list.map((r) => (
           <li key={r.rceptNo}>
             <a className="np-row" href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${r.rceptNo}`} target="_blank" rel="noopener noreferrer" title="금융감독원 전자공시에서 원문 보기">
               <span className={`np-tag ${catKey(r) === "warn" ? "warn" : ""}`}>{CAT_LABEL[catKey(r)] || "공시"}</span>
               <span className="np-row-body">
-                <b>{r.name}</b> <span className="np-row-text">{cleanTitle(r.title)}</span>
+                <b>{r.name}</b>
+                <span className="np-row-text">{cleanTitle(r.title)}</span>
                 {summaryLine(r.sum) && <span className={`np-sum ${summaryTone(r.sum)}`}>{summaryLine(r.sum)}</span>}
               </span>
             </a>
@@ -400,7 +401,7 @@ export function InsiderPanel() {
         </Link>
       </div>
       <p className="np-sub">최근 7일 · 임원 · 대주주 신고 · 금융감독원 전자공시</p>
-      <ul className="np-list">
+      <ul className="np-list np-cols np-cols-sm">
         {rows.map((g) => (
           <li key={g.code}>
             <Link className="np-row" href="/insider" title="내부자 매매 전체 보기">
@@ -460,17 +461,23 @@ export function TvTicker() {
   return (
     <section className="np-tv" aria-label="해외 지수·환율·코인 (트레이딩뷰 제공)">
       <div className="container-wide np-tv-in">
+        {/* [2026-12-07] 재성님: "트레이딩뷰 마크 좀 우측 구석으로 치워봐 거슬림"
+            → 시세 띠를 화면 끝까지 넓혀서 띠 안의 트레이딩뷰 마크가 맨 오른쪽 끝으로 가게 하고,
+              "트레이딩뷰 제공" 글씨도 아래 줄 오른쪽 끝으로 옮김(네이버 증권 링크는 아래 줄 왼쪽).
+              마크·제공 표시는 무료 사용 조건이라 지우지는 않습니다. */}
         <div className="tradingview-widget-container np-tv-box" ref={ref}>
           <div className="tradingview-widget-container__widget" />
-          <div className="tradingview-widget-copyright np-tv-copy">
-            <a href="https://kr.tradingview.com/" rel="noopener nofollow" target="_blank">
-              해외 시세 · 트레이딩뷰 제공
+          <div className="np-tv-foot">
+            <a className="np-tv-kr" href="https://finance.naver.com/sise/" target="_blank" rel="noopener noreferrer">
+              코스피 · 코스닥은 네이버 증권에서 보기 ↗
             </a>
+            <div className="tradingview-widget-copyright np-tv-copy">
+              <a href="https://kr.tradingview.com/" rel="noopener nofollow" target="_blank">
+                해외 시세 · 트레이딩뷰 제공
+              </a>
+            </div>
           </div>
         </div>
-        <a className="np-tv-kr" href="https://finance.naver.com/sise/" target="_blank" rel="noopener noreferrer">
-          코스피 · 코스닥은 네이버 증권에서 보기 ↗
-        </a>
       </div>
     </section>
   );
