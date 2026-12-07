@@ -20,13 +20,12 @@
 //   SchedulePanel   — 이번 주 투자 일정(청약·공시 일정·만기일)
 //   TvTicker        — 해외 지수·환율·코인 띠(트레이딩뷰 위젯)
 //   TrendPanel      — [2026-12-07] 요즘 뜨는 테마(속보에서 차지하는 비중이 늘어난 테마)
-//   InsiderPanel    — [2026-12-07] 회사 사람들이 늘린 종목(임원·대주주 신고)
-//   VotePanel       — [2026-12-07] 테마 투표("오늘 가장 뜨거울 테마는?")
+//   InsiderPanel    — [2026-12-07] 내부자 매수 종목(임원·대주주 신고)
 //   MobileNoPrice   — 휴대폰 "시장" 탭에서 위 칸들을 차례로 보여 줌
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Flame, FileText, CalendarDays, TrendingUp, UserCheck, Vote } from "lucide-react";
+import { Flame, FileText, CalendarDays, TrendingUp, UserCheck } from "lucide-react";
 import { upcomingEconEvents, kstParts } from "../lib/econEvents";
 import { summaryLine, summaryTone, summaryWeight } from "../lib/discSummary";
 import { groupByCompany } from "../lib/insiderView";
@@ -425,7 +424,7 @@ export function InsiderPanel() {
     <section className="panel np-panel" aria-label="내부자 매매">
       <div className="np-head">
         <h2 className="np-title">
-          <UserCheck size={13} className="np-ico" aria-hidden="true" /> 회사 사람들이 늘린 종목
+          <UserCheck size={13} className="np-ico" aria-hidden="true" /> 내부자 매수 종목
         </h2>
         <Link href="/insider" className="np-more">
           전체 →
@@ -448,114 +447,6 @@ export function InsiderPanel() {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────
-// 3-4) 테마 투표 — "오늘 가장 뜨거울 테마는?" 한 번 누르는 투표(app/api/theme-vote)
-//   [2026-12-07] 재성님: "4번, 5번, 6번, 9번 만들고" 중 9번
-//   · 보기는 오늘 속보가 많은 테마 5개(뉴스 열기 지도와 같은 계산).
-//   · 누르기 전에는 결과를 숨기고, 누르면 막대로 보여 줍니다. 실제로 누른 표만 셉니다(가짜 표 없음).
-//   · 같은 사람이 다시 못 누르게: 브라우저에 "오늘 투표함"을 적어 두고, 서버도 하루 한 번만 받습니다.
-// ─────────────────────────────────────────────────────────────
-const VOTE_OPTIONS = 5;
-
-export function VotePanel({ items }) {
-  const now = useNow(5 * 60000);
-  const today = kstIso(now);
-  const options = useMemo(() => {
-    const start = Date.parse(`${today}T00:00:00+09:00`);
-    const m = new Map();
-    for (const n of items || []) {
-      const t = Date.parse(n?.ts || "");
-      if (!Number.isFinite(t) || t < start) continue;
-      for (const th of n.themes || []) m.set(th, (m.get(th) || 0) + 1);
-    }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, VOTE_OPTIONS).map(([t]) => t);
-  }, [items, today]);
-  const [data, setData] = useState(null);
-  const [mine, setMine] = useState(null);
-  const [busy, setBusy] = useState(false);
-  // 보기는 처음 정해진 5개로 고정(속보가 들어와 순서가 바뀌어도 투표 도중 보기가 바뀌지 않게)
-  const [fixed, setFixed] = useState(null);
-  useEffect(() => {
-    if (!fixed && options.length >= 3) setFixed({ day: today, list: options });
-    else if (fixed && fixed.day !== today && options.length >= 3) setFixed({ day: today, list: options });
-  }, [options, today, fixed]);
-  useEffect(() => {
-    let alive = true;
-    try {
-      const saved = JSON.parse(localStorage.getItem("nm-theme-vote") || "null");
-      if (saved?.day === today) setMine(saved.theme);
-      else setMine(null);
-    } catch {
-      // 저장소를 못 쓰는 브라우저 — 그냥 진행
-    }
-    fetch("/api/theme-vote")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => alive && j && setData(j))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [today]);
-  if (!fixed) return null;
-  const counts = data?.counts || {};
-  // 내가 고른 테마가 보기에 없으면(다른 화면에서 투표) 보기에 끼워 넣음
-  const list = mine && !fixed.list.includes(mine) ? [...fixed.list.slice(0, VOTE_OPTIONS - 1), mine] : fixed.list;
-  const shown = list.reduce((a, t) => a + (counts[t] || 0), 0);
-  const total = data?.total || 0;
-  const vote = (theme) => {
-    if (busy || mine) return;
-    setBusy(true);
-    fetch("/api/theme-vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme }) })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (!j) return;
-        setData(j);
-        setMine(theme);
-        try {
-          localStorage.setItem("nm-theme-vote", JSON.stringify({ day: today, theme }));
-        } catch {
-          // 무시
-        }
-      })
-      .catch(() => {})
-      .finally(() => setBusy(false));
-  };
-  return (
-    <section className="panel np-panel" aria-label="테마 투표">
-      <div className="np-head">
-        <h2 className="np-title">
-          <Vote size={13} className="np-ico" aria-hidden="true" /> 오늘 가장 뜨거울 테마는?
-        </h2>
-        <span className="np-more" aria-live="polite">
-          {total > 0 ? `${total.toLocaleString("ko-KR")}명 참여` : "첫 투표를 기다려요"}
-        </span>
-      </div>
-      <p className="np-sub">{mine ? "투표했어요 · 결과는 자정에 새로 시작합니다" : "하나 골라 보세요 · 누르면 결과가 보여요"}</p>
-      <div className="np-vote">
-        {list.map((t) => {
-          const c = counts[t] || 0;
-          const pct = shown > 0 ? Math.round((c / shown) * 100) : 0;
-          return mine ? (
-            <div key={t} className={`np-vote-row ${mine === t ? "mine" : ""}`}>
-              <i style={{ width: `${pct}%` }} aria-hidden="true" />
-              <span className="np-vote-name">
-                {t}
-                {mine === t ? " ✓" : ""}
-              </span>
-              <span className="np-vote-pct mono">{pct}%</span>
-            </div>
-          ) : (
-            <button key={t} type="button" className="np-vote-btn" disabled={busy} onClick={() => vote(t)}>
-              {t}
-            </button>
-          );
-        })}
-      </div>
-      <p className="np-vote-foot">재미로 보는 투표입니다 · 투자 권유가 아닙니다</p>
     </section>
   );
 }
@@ -630,7 +521,6 @@ export function MobileNoPrice({ items, activeTheme, onPickTheme, ad = null }) {
     <div className="np-mobile">
       <TvTicker />
       <NewsHeatPanel items={items} activeTheme={activeTheme} onPick={onPickTheme} />
-      <VotePanel items={items} />
       <TrendPanel />
       <DisclosurePanel />
       {ad && <div className="mi-ad">{ad}</div>}

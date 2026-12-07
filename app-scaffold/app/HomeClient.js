@@ -50,7 +50,7 @@ import { loadThemeMomentum } from "../lib/themeMomentumClient";
 // [2026-12-07] 시세 끄기 — 재성님: "시세 일단 다 빼고 그 자리 채워봐" (설명: lib/priceMode.js)
 //   SHOW_PRICES가 false인 동안 이 화면은 가격 자료를 받지 않고, 빈자리를 components/NoPricePanels.js의 칸으로 채웁니다.
 import { SHOW_PRICES } from "../lib/priceMode";
-import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel, VotePanel } from "../components/NoPricePanels";
+import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel } from "../components/NoPricePanels";
 // [2026-10-27 추가] 휴대폰 전용 홈 탭(속보·시장·관심) — lib/mobileTab.js 설명 참고
 import {
   HOME_TAB_REQUEST,
@@ -1491,14 +1491,36 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                 오른쪽 칸 맨 끝에 뒀던 따라오는 광고는 한참 내려가야 나와서 안 보였음 → 이 왼쪽 칸으로 되돌림.
                 노트북·태블릿(861~1180px)에서는 왼쪽 칸이 오른쪽 칸 맨 위로 올라가고 광고는 1개만(예전 규칙 그대로). */}
           <aside className="home-col home-left" aria-label="광고와 오늘의 예측">
-            <div className="desk-only home-side-ad">
-              <AdSlot kind="display" />
-            </div>
-            <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
-              <AdSlot kind="display" />
-            </div>
-            {/* [2026-12-07] 시세를 끈 동안: "오늘의 예측"(미국 시세로 만든 글) 대신 앞으로 2주 투자 일정 */}
-            {SHOW_PRICES ? <DailyOutlookBanner /> : <div className="desk-only np-left"><SchedulePanel /><InsiderPanel /></div>}
+            {/* [2026-12-07 저녁] 재성님: "좌측 광고 배치좀 잘해봐 지금 좀 이상해"
+                예전: 광고 2개가 맨 위에 붙어 있고, 따라오는 광고 아래에 칸이 또 있어서 내려가면 광고와 칸이 겹쳐 보였음.
+                지금: 뉴스 열기 지도 → 광고 → 내부자 매수 종목 → 따라오는 광고(맨 끝).
+                따라오는 광고는 반드시 이 칸의 맨 마지막이어야 다른 칸과 겹치지 않습니다. */}
+            {SHOW_PRICES ? (
+              <>
+                <div className="desk-only home-side-ad">
+                  <AdSlot kind="display" />
+                </div>
+                <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
+                  <AdSlot kind="display" />
+                </div>
+                <DailyOutlookBanner />
+              </>
+            ) : (
+              <>
+                <div className="desk-only">
+                  <NewsHeatPanel items={items} activeTheme={filter?.kind === "theme" ? filter.value : null} onPick={(t) => toggleFilter("theme", t)} />
+                </div>
+                <div className="desk-only home-side-ad">
+                  <AdSlot kind="display" />
+                </div>
+                <div className="desk-only">
+                  <InsiderPanel />
+                </div>
+                <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
+                  <AdSlot kind="display" />
+                </div>
+              </>
+            )}
             {/* [2026-10-28] 재성님: "이쪽 칸 비우고 광고로 넣는게 낫지않아?" → 이어서
                 "hot테마를 아예 오른쪽으로 배치해버리면 안되나? 왼쪽 공간에는 지금처럼 긴 광고를 2개정도 넣고"
                 → HOT 테마는 오른쪽 칸(대표 종목 아래)으로 옮기고, 왼쪽은 오늘의 예측 + 광고 2개.
@@ -1655,11 +1677,10 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
               </>
             ) : (
               <div className="desk-only np-right">
-                <NewsHeatPanel items={items} activeTheme={filter?.kind === "theme" ? filter.value : null} onPick={(t) => toggleFilter("theme", t)} />
-                {/* [2026-12-07] 테마 투표 — "오늘 가장 뜨거울 테마는?" */}
-                <VotePanel items={items} />
-                {/* [2026-12-07] 요즘 뜨는 테마(우리 속보로 만든 순위) */}
+                {/* [2026-12-07 저녁] 재성님이 정한 순서: 관심종목(위) → 요즘 뜨는 테마 → 앞으로 2주 투자 일정 → 오늘 주요 공시.
+                    테마 투표("뜨거울 테마")는 삭제, 뉴스 열기 지도는 왼쪽 칸으로 옮김 */}
                 <TrendPanel />
+                <SchedulePanel />
                 <DisclosurePanel />
               </div>
             )}

@@ -4079,6 +4079,8 @@ p, li { text-wrap: pretty; }
   .home-grid.hg2 > .home-center { grid-column: 1; grid-row: 1 / span 2; }
   .home-grid.hg2 > .home-left { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; position: static; align-self: start; }
   .home-grid.hg2 > .home-right { grid-column: 2; grid-row: 2; position: static; align-self: stretch; }
+  /* [2026-12-07 저녁] 노트북·태블릿에서는 왼쪽 칸이 오른쪽 칸 위로 올라오므로, 광고가 예전처럼 맨 위에 오게 함 */
+  .home-grid.hg2 > .home-left > .home-side-ad { order: -1; }
 }
 /* 넓은 PC 3칸: 왼쪽 칸은 광고 2개가 위, 오늘의 예측은 그 아래. 따라오는 광고가 칸의 맨 끝이 되도록 예측을 맨 위로 올림 */
 @media (min-width: 1181px) {
@@ -4225,7 +4227,7 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
   .in-table { min-width: 560px; }
 }
 
-/* [2026-12-07] 재성님: "오와 열 좀 맞춰봐 삐뚤빼뚤 이상함" — 오늘 주요 공시·회사 사람들이 늘린 종목 칸
+/* [2026-12-07] 재성님: "오와 열 좀 맞춰봐 삐뚤빼뚤 이상함" — 오늘 주요 공시·내부자 매수 종목 칸
    꼬리표 너비를 똑같이 고정 → 회사 이름이 전부 같은 세로줄에서 시작. 회사 이름은 첫 줄, 공시 제목은 항상 둘째 줄. */
 .np-cols .np-row { align-items: flex-start; gap: 10px; }
 .np-cols .np-tag { width: 62px; padding: 2px 0; margin-top: 1px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
@@ -4305,19 +4307,10 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
   .ec-level { display: none; }
 }
 
-.np-vote { display: flex; flex-direction: column; gap: 6px; }
-.np-vote-btn { width: 100%; padding: 9px 12px; text-align: left; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
-.np-vote-btn:hover:not(:disabled) { border-color: var(--amber); background: var(--amber-tint); color: var(--amber-tint-ink); }
-.np-vote-btn:disabled { opacity: 0.6; cursor: default; }
-.np-vote-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13.5px; font-weight: 600; color: var(--ink); }
-.np-vote-row > i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in oklab, var(--amber) 22%, transparent); transition: width 0.4s ease; }
-.np-vote-row.mine { border-color: var(--amber); }
-.np-vote-row span { position: relative; }
-.np-vote-pct { font-size: 13px; color: var(--ink-muted); }
-.np-vote-foot { margin: 9px 0 0; font-size: 11px; color: var(--ink-soft); }
-@media (prefers-reduced-motion: reduce) { .np-vote-row > i, .np-vote-btn { transition: none; } }
-
 /* [2026-12-07] 재성님: "이 그래프는 뭔 의미야" → 막대 그림 읽는 법 안내 줄 */
 .np-spark-legend { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-size: 11.5px; line-height: 1.45; color: var(--ink-soft); word-break: keep-all; }
 .np-spark-legend .np-spark { height: 14px; }
 .tt-board .np-spark-legend { margin-top: 4px; }
+
+/* [2026-12-07 저녁] 왼쪽 칸: 내용이 없는 칸(예: 내부자 매수 종목이 0건인 날)은 빈 틈이 생기지 않게 숨김 */
+.home-left > .desk-only:empty { display: none; }
