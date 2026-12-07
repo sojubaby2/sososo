@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { themePath } from "../lib/themeSlug";
-import { Spark } from "./NoPricePanels";
+import { Spark, SparkLegend } from "./NoPricePanels";
 
 export default function ThemeTrendBoard() {
   const [t, setT] = useState(null);
@@ -49,12 +49,14 @@ export default function ThemeTrendBoard() {
                   속보 {r.cur}건 · 비중 {r.curShare}%{t.hasPrev ? (r.isNew ? " · 새로 등장" : ` (${r.prevShare}%에서)`) : ""}
                 </span>
               </span>
-              <Spark values={r.spark} />
+              <Spark values={r.spark} dates={t.sparkDates} />
               {t.hasPrev && <span className="tt-delta mono">{r.isNew ? "NEW" : `+${r.delta}%p`}</span>}
             </Link>
           </li>
         ))}
       </ol>
+      {/* [2026-12-07] 막대 그림 읽는 법 */}
+      <SparkLegend days={(risers[0]?.spark || []).length} />
       {fallers.length > 0 && (
         <p className="tt-fall">
           <TrendingDown size={13} aria-hidden="true" /> <b>식는 테마</b>

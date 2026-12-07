@@ -72,6 +72,10 @@ export default {
       ctx.waitUntil(
         handler.fetch(new Request("https://newsmeme.co.kr/api/insider?refresh=1"), env, ctx).then((r) => r.text()).catch(() => null)
       );
+      // [2026-12-07 추가] 큰손 지분 변동(5% 이상 주주 신고)도 같은 방식으로(lib/bigHolders.js)
+      ctx.waitUntil(
+        handler.fetch(new Request("https://newsmeme.co.kr/api/big-holders?refresh=1"), env, ctx).then((r) => r.text()).catch(() => null)
+      );
       return;
     }
     const secret = encodeURIComponent(env.CRON_SECRET || "");

@@ -36,6 +36,21 @@ import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄
 import { getRecentFeed, newsForStock, kstDateTimeText } from "../../../lib/recentFeed";
 import { decodeEntities } from "../../../lib/decodeEntities";
 import { disclosuresForStock, categoryLabel, dartViewerUrl, kstTodayIso } from "../../../lib/disclosures";
+// [2026-12-07 추가] 회사 정보·최근 3년 실적(금융감독원 DART) — 차트가 빠진 자리를 채움
+import { unstable_cache } from "next/cache";
+import { getCompanyInfo } from "../../../lib/companyInfo";
+import { wonText } from "../../../lib/discSummary";
+
+// 저장본을 6시간 동안 같이 씀. 못 받았을 때는 오류를 던져서 "빈 결과"가 저장되지 않게 함(다음에 다시 시도).
+const cachedCompany = unstable_cache(
+  async (code) => {
+    const v = await getCompanyInfo(code);
+    if (!v) throw new Error("회사 정보 없음");
+    return v;
+  },
+  ["company-info-v1"],
+  { revalidate: 21600 }
+);
 
 export const revalidate = 600; // 10분
 // [2026-11-03 추가] 공시 자료를 Redis(마지막 정상본)에서 읽는데, 그 읽기가 "저장 안 함" 방식이라 이 줄이 없으면
@@ -57,11 +72,13 @@ function normCode(raw) {
 
 async function loadStock(code) {
   const dir = getStock(code);
-  const [chart, feed, disc] = await Promise.all([
+  const [chart, feed, disc, company] = await Promise.all([
     // [2026-12-07] 시세를 끈 동안에는 일봉(야후)을 받지 않음 — lib/priceMode.js
     SHOW_PRICES ? fetchDailyCandles(code, dir?.market || "").catch(() => null) : null,
     getRecentFeed(),
     disclosuresForStock(code).catch(() => ({ recent: [], events: [] })),
+    // [2026-12-07] 회사 정보·3년 실적 — 테마 자료에 있는 종목만(없는 코드로 DART를 괴롭히지 않게)
+    dir ? cachedCompany(code).catch(() => null) : null,
   ]);
   const news = newsForStock(feed, code, 20);
   // 이름: 테마 자료 → 속보에 붙은 이름 → 코드
@@ -76,7 +93,7 @@ async function loadStock(code) {
     }
   }
   const market = chart?.market || dir?.market || "";
-  return { dir, chart, news, name, market, disc };
+  return { dir, chart, news, name, market, disc, company };
 }
 
 export async function generateMetadata({ params }) {
@@ -103,8 +120,13 @@ export async function generateMetadata({ params }) {
 export default async function StockPage({ params }) {
   const code = normCode(params.code);
   if (!code) notFound();
-  const { dir, chart, news, name, market, disc } = await loadStock(code);
+  const { dir, chart, news, name, market, disc, company } = await loadStock(code);
   if (!name && !chart) notFound();
+  // [2026-12-07] 최근 3년 실적 막대 — 가장 큰 매출을 100%로
+  const finYears = company?.fin?.years || [];
+  const finMax = Math.max(1, ...finYears.map((y) => Math.abs(y.rev || 0)), ...finYears.map((y) => Math.abs(y.op || 0)));
+  const ov = company?.overview || null;
+  const homeUrl = ov?.home ? (/^https?:\/\//i.test(ov.home) ? ov.home : `http://${ov.home}`) : "";
   const today = kstTodayIso();
   const upcomingEvents = (disc?.events || []).filter((e) => e.date >= today);
 
@@ -154,6 +176,85 @@ export default async function StockPage({ params }) {
         <AdSlot />
 
         <StockLiveSummary />
+
+        {/* [2026-12-07 추가] 회사 정보 + 최근 3년 실적 — 금융감독원 DART(사업보고서). 주가 자료가 아닙니다. */}
+        {(ov || finYears.length > 0) && (
+          <section className="panel stock-section">
+            <h2 className="stock-h2">회사 정보 · 최근 실적</h2>
+            <div className="co-grid">
+              {ov && (
+                <dl className="co-facts">
+                  {ov.ceo && (
+                    <>
+                      <dt>대표</dt>
+                      <dd>{ov.ceo}</dd>
+                    </>
+                  )}
+                  {ov.est && (
+                    <>
+                      <dt>설립</dt>
+                      <dd className="mono">{ov.est.replace(/-/g, ".")}</dd>
+                    </>
+                  )}
+                  {ov.fiscal && (
+                    <>
+                      <dt>결산</dt>
+                      <dd>{Number(ov.fiscal)}월</dd>
+                    </>
+                  )}
+                  {ov.addr && (
+                    <>
+                      <dt>본사</dt>
+                      <dd>{ov.addr}</dd>
+                    </>
+                  )}
+                  {homeUrl && (
+                    <>
+                      <dt>홈페이지</dt>
+                      <dd>
+                        <a href={homeUrl} target="_blank" rel="noopener noreferrer nofollow">
+                          {ov.home.replace(/^https?:\/\//i, "")} ↗
+                        </a>
+                      </dd>
+                    </>
+                  )}
+                </dl>
+              )}
+              {finYears.length > 0 && (
+                <div className="co-fin" role="img" aria-label={`${label} 최근 ${finYears.length}년 매출과 영업이익`}>
+                  {finYears.map((y) => (
+                    <div key={y.year} className="co-year">
+                      <b className="mono">{y.year}</b>
+                      <div className="co-bars">
+                        {y.rev !== null && (
+                          <div className="co-bar-row">
+                            <span className="co-bar-name">매출</span>
+                            <span className="co-bar-track">
+                              <i className="co-bar rev" style={{ width: `${Math.max(2, (Math.abs(y.rev) / finMax) * 100)}%` }} />
+                            </span>
+                            <span className="co-bar-val mono">{wonText(y.rev)}</span>
+                          </div>
+                        )}
+                        {y.op !== null && (
+                          <div className="co-bar-row">
+                            <span className="co-bar-name">영업이익</span>
+                            <span className="co-bar-track">
+                              <i className={`co-bar ${y.op < 0 ? "loss" : "op"}`} style={{ width: `${Math.max(2, (Math.abs(y.op) / finMax) * 100)}%` }} />
+                            </span>
+                            <span className={`co-bar-val mono ${y.op < 0 ? "loss" : ""}`}>{wonText(y.op)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  <p className="co-src">
+                    금융감독원 DART 사업보고서 · {company.fin.cfs ? "연결" : "별도"} 재무제표 기준 · 단위 원
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         <section className="panel stock-section">
           <h2 className="stock-h2">이 종목이 걸린 최근 속보</h2>

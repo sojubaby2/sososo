@@ -50,7 +50,7 @@ import { loadThemeMomentum } from "../lib/themeMomentumClient";
 // [2026-12-07] 시세 끄기 — 재성님: "시세 일단 다 빼고 그 자리 채워봐" (설명: lib/priceMode.js)
 //   SHOW_PRICES가 false인 동안 이 화면은 가격 자료를 받지 않고, 빈자리를 components/NoPricePanels.js의 칸으로 채웁니다.
 import { SHOW_PRICES } from "../lib/priceMode";
-import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel } from "../components/NoPricePanels";
+import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel, VotePanel } from "../components/NoPricePanels";
 // [2026-10-27 추가] 휴대폰 전용 홈 탭(속보·시장·관심) — lib/mobileTab.js 설명 참고
 import {
   HOME_TAB_REQUEST,
@@ -1656,6 +1656,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             ) : (
               <div className="desk-only np-right">
                 <NewsHeatPanel items={items} activeTheme={filter?.kind === "theme" ? filter.value : null} onPick={(t) => toggleFilter("theme", t)} />
+                {/* [2026-12-07] 테마 투표 — "오늘 가장 뜨거울 테마는?" */}
+                <VotePanel items={items} />
                 {/* [2026-12-07] 요즘 뜨는 테마(우리 속보로 만든 순위) */}
                 <TrendPanel />
                 <DisclosurePanel />

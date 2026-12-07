@@ -36,6 +36,7 @@ import {
   Target,
   CalendarCheck,
   UserCheck,
+  CalendarClock,
   X,
 } from "lucide-react";
 import { MENU, FOOTER_LINKS, isMenuActive } from "../lib/siteMenu";
@@ -68,6 +69,8 @@ const ICONS = {
   calcheck: CalendarCheck,
   // [2026-12-07 추가] 내부자 매매
   usercheck: UserCheck,
+  // [2026-12-07 추가] 경제 캘린더
+  calclock: CalendarClock,
 };
 
 export default function MobileTabBar() {

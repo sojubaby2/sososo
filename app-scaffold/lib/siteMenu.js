@@ -48,6 +48,8 @@ const ALL_MENU = [
   { href: "/insider", label: "내부자 매매", short: "내부자 매매", icon: "usercheck" },
   // [2026-11-15 추가] 실적 캘린더(app/earnings) — 분기 실적 발표일 + 영업이익 비교
   { href: "/earnings", label: "실적 캘린더", short: "실적 캘린더", icon: "calcheck" },
+  // [2026-12-07 추가] 경제 캘린더(app/calendar) — 미국 금리·물가·고용, 한국은행 금리 발표 일정 + 트레이딩뷰 경제 지표 일정
+  { href: "/calendar", label: "경제 캘린더", short: "경제 캘린더", icon: "calclock" },
   // [2026-10-26 변경] 바깥 DART 링크 → 우리 사이트 공모주 페이지(app/ipo, 3시간마다 자동 갱신)
   { href: "/ipo", label: "공모주 정보", pc: "공모주", short: "공모주", icon: "ticket" },
   { href: "/guide", label: "차트 가이드", short: "차트 가이드", icon: "line" },

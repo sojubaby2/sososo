@@ -7,6 +7,7 @@
 //   1. 최근 7일 — 주식을 늘린 회사(여러 사람이 같이 늘린 회사 → 대표·등기임원 → 지분율 변화가 큰 순)
 //   2. 최근 7일 — 주식을 줄인 회사
 //   3. 신고 내역(최근 14일, 최신 순) — 누가·직위·몇 주·신고 뒤 지분율·원문 링크
+//   4. [2026-12-07 추가] 큰손 지분 변동 — 5% 이상 주주의 지분이 늘거나 준 신고(lib/bigHolders.js)
 //
 // 자료: 금융감독원 DART "임원ㆍ주요주주 특정증권등 소유상황보고서"(lib/insider.js). 주가(시세) 자료는 쓰지 않습니다.
 //   그래서 "얼마어치"(금액)는 없고 "몇 주"와 "지분율"만 보여 줍니다.
@@ -18,11 +19,13 @@ import AdSlot from "../../components/AdSlot";
 import { getInsiderData, groupByCompany, roleText } from "../../lib/insider";
 import { sharesText } from "../../lib/insiderView";
 import { kstTodayIso } from "../../lib/disclosures";
+// [2026-12-07 추가] 큰손 지분 변동(5% 이상 주주 신고)
+import { getBigHolderData } from "../../lib/bigHolders";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "내부자 매매 — 임원·대주주가 주식을 산 종목, 판 종목 | 뉴스매매",
+  title: "내부자 매매 — 임원·대주주가 주식을 산 종목, 국민연금·큰손 지분 변동 | 뉴스매매",
   description:
     "임원과 대주주가 자기 회사 주식을 늘리거나 줄인 신고를 금융감독원 DART 공시에서 모아 매시간 정리합니다. 대표이사·등기임원 매수 종목, 여러 임원이 함께 산 종목을 한눈에.",
   alternates: { canonical: "/insider" },
@@ -89,13 +92,17 @@ function CompanyTable({ rows, dir }) {
 }
 
 export default async function InsiderPage() {
-  const data = await getInsiderData().catch(() => null);
+  const [data, big] = await Promise.all([getInsiderData().catch(() => null), getBigHolderData().catch(() => null)]);
+  // 큰손: 지분율이 실제로 바뀐 신고만, 변화가 큰 순(최근 7일)
+  const bigRows = (big?.rows || []).filter((r) => r.diffRate);
   const today = kstTodayIso();
   const rows = data?.rows || [];
   const from = addDays(today, -7);
   const buys = groupByCompany(rows, "buy", from).slice(0, 30);
   const sells = groupByCompany(rows, "sell", from).slice(0, 30);
   const log = rows.filter((r) => r.diff).slice(0, 200);
+  const bigUp = bigRows.filter((r) => r.date >= from && r.diffRate > 0).sort((a, b) => b.diffRate - a.diffRate).slice(0, 25);
+  const bigDown = bigRows.filter((r) => r.date >= from && r.diffRate < 0).sort((a, b) => a.diffRate - b.diffRate).slice(0, 25);
   const stamp = data?.savedAt ? new Date(new Date(data.savedAt).getTime() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace("-", "/").replace("T", " ") : "";
 
   return (
@@ -176,6 +183,60 @@ export default async function InsiderPage() {
               )}
             </section>
           </>
+        )}
+
+        {(bigUp.length > 0 || bigDown.length > 0) && (
+          <section className="panel stock-section" id="big">
+            <h2 className="stock-h2">큰손 지분 변동 · 5% 이상 주주 (최근 7일)</h2>
+            <p className="stock-text muted in-note">
+              국민연금·자산운용사·외국계 펀드·대주주처럼 지분 5% 이상을 가진 주주가 지분이 1%p 넘게 바뀌면 내는 신고입니다.
+            </p>
+            {[
+              ["지분을 늘린 큰손", bigUp, "in-buy"],
+              ["지분을 줄인 큰손", bigDown, "in-sell"],
+            ].map(([title, list, cls]) =>
+              list.length === 0 ? null : (
+                <div key={title} className="in-wrap in-block">
+                  <h3 className="mk-h3">{title}</h3>
+                  <table className="mk-table in-table">
+                    <thead>
+                      <tr>
+                        <th>신고일</th>
+                        <th>종목</th>
+                        <th>누가</th>
+                        <th className="num">지분율 변화</th>
+                        <th className="num">신고 뒤 지분율</th>
+                        <th>사유 · 원문</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.map((r) => (
+                        <tr key={`${r.rceptNo}-${r.who}`}>
+                          <td className="mono" style={{ whiteSpace: "nowrap" }}>
+                            {dayText(r.date)}
+                          </td>
+                          <td>
+                            <Link href={`/stock/${r.code}`}>{r.name}</Link>
+                          </td>
+                          <td>
+                            {r.who}
+                            {r.first && <span className="in-badge soft">새로 5% 넘김</span>}
+                          </td>
+                          <td className={`num mono ${cls}`}>{rateText(r.diffRate)}</td>
+                          <td className="num mono">{r.rate}%</td>
+                          <td className="in-why">
+                            <a href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${r.rceptNo}`} target="_blank" rel="noopener noreferrer">
+                              {r.why || "원문 보기"}
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            )}
+          </section>
         )}
 
         <section className="panel stock-section">
