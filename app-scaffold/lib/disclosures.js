@@ -22,6 +22,7 @@
 import { unstable_cache } from "next/cache";
 import { parseDates } from "./ipo";
 import { getRedis } from "./redis";
+import { summarizeFiling, summaryKind } from "./dartDoc";
 
 const DART = "https://opendart.fss.or.kr/api";
 const TIMEOUT_MS = 8000;
@@ -232,6 +233,55 @@ function filingDeadlines(fromIso, toIso) {
   return out;
 }
 
+// ── [2026-12-07 추가] 실적·수주 공시 한 줄 요약 ──
+//   재성님: "1,2,3번 먼저" 중 2번. 공시 문서 원본에서 계약금액·매출 대비 비율·매출·영업이익을 꺼내 붙입니다(lib/dartDoc.js).
+//   · 한 공시는 한 번만 읽습니다 — 읽은 결과를 Redis 한 칸(SUM_KEY)에 모아 두고 10일 뒤 지웁니다.
+//   · 한 번 모을 때 새로 읽는 문서는 최대 30건, 20초까지만(공시 일정이 늦어지지 않게). 남은 것은 다음 번(30분 뒤)에 이어서.
+//   · 못 읽은 공시는 요약 없이 지금처럼 제목만 나옵니다.
+const SUM_KEY = "disclosures:summaries:v1";
+const SUM_DAYS = 4; // 최근 며칠 치 공시를 요약할지
+const SUM_PER_RUN = 30;
+const SUM_BUDGET_MS = 20000;
+
+async function attachSummaries(recent, today) {
+  const redis = getRedis();
+  let store = {};
+  if (redis) {
+    try {
+      const raw = await redis.get(SUM_KEY);
+      store = (typeof raw === "string" ? JSON.parse(raw) : raw) || {};
+    } catch {
+      store = {};
+    }
+  }
+  const from = addDays(today, -SUM_DAYS);
+  const todo = recent.filter((r) => r.date >= from && summaryKind(r.title) && !(r.rceptNo in store)).slice(0, SUM_PER_RUN);
+  let changed = false;
+  if (todo.length && process.env.DART_API_KEY) {
+    const t0 = Date.now();
+    await mapLimit(todo, CONCURRENCY, async (r) => {
+      if (Date.now() - t0 > SUM_BUDGET_MS) return;
+      const sum = await summarizeFiling(r.rceptNo, r.title).catch(() => undefined);
+      if (sum === undefined) return; // 못 받음 → 다음에 다시
+      store[r.rceptNo] = sum || 0; // 0 = 읽었지만 숫자를 못 찾음(다시 읽지 않음)
+      changed = true;
+    });
+  }
+  // 오래된 것 지우기(접수번호 앞 8자리가 날짜)
+  const keepFrom = ymdOf(addDays(today, -10));
+  for (const k of Object.keys(store)) {
+    if (k.slice(0, 8) < keepFrom) {
+      delete store[k];
+      changed = true;
+    }
+  }
+  if (changed && redis) await redis.set(SUM_KEY, store, { ex: 12 * 86400 }).catch(() => {});
+  for (const r of recent) {
+    const sum = store[r.rceptNo];
+    if (sum && typeof sum === "object") r.sum = sum;
+  }
+}
+
 async function collect() {
   const today = kstTodayIso();
   const recentFrom = addDays(today, -RECENT_DAYS);
@@ -256,6 +306,7 @@ async function collect() {
     recent.push({ ...it, cat, fix: /정정/.test(it.title) });
   }
   recent.sort((a, b) => (a.rceptNo < b.rceptNo ? 1 : -1)); // 접수번호가 클수록 최신
+  await attachSummaries(recent, today).catch(() => {}); // [2026-12-07] 실적·수주 한 줄 요약(실패해도 목록은 그대로)
 
   // 2) 일정 — 결정 공시의 세부 내용에서 날짜 꺼내기(정정 공시가 있으면 그것이 최신이므로 회사별 마지막 것만)
   const latestByKey = new Map();

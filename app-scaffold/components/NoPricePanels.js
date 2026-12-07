@@ -19,11 +19,16 @@
 //   DisclosurePanel — 오늘 주요 공시(수주·자사주·증자·실적·최대주주 변경 등)
 //   SchedulePanel   — 이번 주 투자 일정(청약·공시 일정·만기일)
 //   TvTicker        — 해외 지수·환율·코인 띠(트레이딩뷰 위젯)
+//   TrendPanel      — [2026-12-07] 요즘 뜨는 테마(속보에서 차지하는 비중이 늘어난 테마)
+//   InsiderPanel    — [2026-12-07] 회사 사람들이 늘린 종목(임원·대주주 신고)
 //   MobileNoPrice   — 휴대폰 "시장" 탭에서 위 칸들을 차례로 보여 줌
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Flame, FileText, CalendarDays } from "lucide-react";
+import { Flame, FileText, CalendarDays, TrendingUp, UserCheck } from "lucide-react";
+import { summaryLine, summaryTone, summaryWeight } from "../lib/discSummary";
+import { groupByCompany } from "../lib/insiderView";
+import { themePath } from "../lib/themeSlug";
 
 const HOUR = 60 * 60 * 1000;
 const KST = 9 * HOUR;
@@ -135,7 +140,8 @@ function loadShared() {
     fetch(url)
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
-  sharedPromise = Promise.all([get("/api/disclosures"), get("/api/ipo")]).then(([disc, ipo]) => ({ disc, ipo }));
+  // [2026-12-07] 뜨는 테마 순위(/api/theme-trend)·내부자 매매(/api/insider)도 같이 받음 — 둘 다 서버가 저장해 둔 것을 돌려주는 가벼운 주소
+  sharedPromise = Promise.all([get("/api/disclosures"), get("/api/ipo"), get("/api/theme-trend"), get("/api/insider")]).then(([disc, ipo, trend, insider]) => ({ disc, ipo, trend, insider }));
   return sharedPromise;
 }
 function useShared() {
@@ -185,7 +191,11 @@ export function DisclosurePanel() {
     const picked = recent.filter((r) => KEY_CATS.includes(catKey(r)) && r.name);
     if (!picked.length) return { day: "", list: [] };
     const day = picked[0].date; // 접수번호 순(최신 먼저)이라 맨 앞이 가장 최근 날짜
-    return { day, list: picked.filter((r) => r.date === day).slice(0, DISC_MAX) };
+    // [2026-12-07] 한 줄 요약이 붙은 공시(수주·실적)를 먼저, 그중에서도 규모가 큰 것부터. 나머지는 최신 순 그대로.
+    const todays = picked.filter((r) => r.date === day);
+    const withSum = todays.filter((r) => summaryLine(r.sum)).sort((a, b) => summaryWeight(b.sum) - summaryWeight(a.sum));
+    const rest = todays.filter((r) => !summaryLine(r.sum));
+    return { day, list: [...withSum.slice(0, 5), ...rest].slice(0, DISC_MAX) };
   }, [data]);
   if (!data) return <section className="panel np-panel np-skel" aria-hidden="true" />;
   if (!rows.list.length) return null;
@@ -200,7 +210,7 @@ export function DisclosurePanel() {
           공시 일정 →
         </Link>
       </div>
-      <p className="np-sub">수주 · 자사주 · 증자 · 실적 · 금융감독원 전자공시</p>
+      <p className="np-sub">수주 · 실적은 숫자 한 줄 요약 · 금융감독원 전자공시</p>
       <ul className="np-list">
         {rows.list.map((r) => (
           <li key={r.rceptNo}>
@@ -208,6 +218,7 @@ export function DisclosurePanel() {
               <span className={`np-tag ${catKey(r) === "warn" ? "warn" : ""}`}>{CAT_LABEL[catKey(r)] || "공시"}</span>
               <span className="np-row-body">
                 <b>{r.name}</b> <span className="np-row-text">{cleanTitle(r.title)}</span>
+                {summaryLine(r.sum) && <span className={`np-sum ${summaryTone(r.sum)}`}>{summaryLine(r.sum)}</span>}
               </span>
             </a>
           </li>
@@ -309,6 +320,107 @@ export function SchedulePanel() {
 }
 
 // ─────────────────────────────────────────────────────────────
+// 3-2) 요즘 뜨는 테마 — 우리 속보에서 차지하는 비중이 늘어난 테마(lib/themeTrend.js)
+//   [2026-12-07] 재성님: "1,2,3번 먼저" 중 3번. 주가가 아니라 "속보가 얼마나 몰리는지"로 매긴 순위입니다.
+// ─────────────────────────────────────────────────────────────
+const TREND_MAX = 6;
+
+export function Spark({ values }) {
+  const max = Math.max(1, ...(values || []));
+  return (
+    <span className="np-spark" aria-hidden="true">
+      {(values || []).map((v, i) => (
+        <i key={i} style={{ height: `${Math.max(8, Math.round((v / max) * 100))}%` }} className={v ? "" : "zero"} />
+      ))}
+    </span>
+  );
+}
+
+export function TrendPanel() {
+  const data = useShared();
+  if (!data) return <section className="panel np-panel np-skel" aria-hidden="true" />;
+  const t = data.trend;
+  const rows = (t?.risers || []).slice(0, TREND_MAX);
+  if (!rows.length) return null;
+  return (
+    <section className="panel np-panel" aria-label="요즘 뜨는 테마">
+      <div className="np-head">
+        <h2 className="np-title">
+          <TrendingUp size={13} className="np-ico" aria-hidden="true" /> 요즘 뜨는 테마
+        </h2>
+        <Link href="/themes" className="np-more">
+          순위 전체 →
+        </Link>
+      </div>
+      <p className="np-sub">
+        {t.label} 속보에서 차지한 비중{t.hasPrev ? ` · ${t.prevLabel}과 비교` : ""}
+      </p>
+      <ol className="np-list np-trend">
+        {rows.map((r, i) => (
+          <li key={r.theme}>
+            <Link className="np-row" href={themePath(r.theme)} title={`${r.theme} 관련주·속보 보기`}>
+              <span className="np-rank mono">{i + 1}</span>
+              <span className="np-row-body">
+                <b>{r.theme}</b>
+                <span className="np-row-date">
+                  속보 {r.cur}건 · 비중 {r.curShare}%
+                  {t.hasPrev ? (r.isNew ? " · 새로 등장" : ` · ${r.prevShare}%에서`) : ""}
+                </span>
+              </span>
+              <Spark values={r.spark} />
+              {t.hasPrev && <span className="np-delta mono">{r.isNew ? "NEW" : `+${r.delta}%p`}</span>}
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// 3-3) 내부자 매매 — 임원·대주주가 최근 7일 동안 주식을 늘린 회사(lib/insider.js, 금융감독원 DART)
+//   [2026-12-07] 재성님: "1,2,3번 먼저" 중 1번(회사 사람들이 산 종목)
+// ─────────────────────────────────────────────────────────────
+const INSIDER_MAX = 6;
+
+export function InsiderPanel() {
+  const data = useShared();
+  const today = kstIso(Date.now());
+  const rows = useMemo(() => groupByCompany(data?.insider?.rows || [], "buy", addDays(today, -7)).slice(0, INSIDER_MAX), [data, today]);
+  if (!data) return <section className="panel np-panel np-skel" aria-hidden="true" />;
+  if (!rows.length) return null;
+  return (
+    <section className="panel np-panel" aria-label="내부자 매매">
+      <div className="np-head">
+        <h2 className="np-title">
+          <UserCheck size={13} className="np-ico" aria-hidden="true" /> 회사 사람들이 늘린 종목
+        </h2>
+        <Link href="/insider" className="np-more">
+          전체 →
+        </Link>
+      </div>
+      <p className="np-sub">최근 7일 · 임원 · 대주주 신고 · 금융감독원 전자공시</p>
+      <ul className="np-list">
+        {rows.map((g) => (
+          <li key={g.code}>
+            <Link className="np-row" href="/insider" title="내부자 매매 전체 보기">
+              <span className="np-tag">{g.count >= 2 ? `${g.count}명` : g.lead.rank === 1 ? "대주주" : g.lead.role.length <= 5 ? g.lead.role : "임원"}</span>
+              <span className="np-row-body">
+                <b>{g.name}</b>
+                <span className="np-row-date">
+                  {g.lead.role} {g.lead.who}
+                  {g.count >= 2 ? ` 외 ${g.count - 1}명` : ""} · <span className="mono">+{g.shares.toLocaleString("ko-KR")}주</span>
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
 // 4) 해외 시세 띠 — 트레이딩뷰 무료 위젯
 //   트레이딩뷰가 자기 화면(틀)을 우리 페이지에 끼워 넣어 직접 보여 줍니다. 우리 서버는 숫자를 받지도 저장하지도 않습니다.
 //   조건: 위젯에 붙는 트레이딩뷰 표시·링크를 지우지 않기(아래 copyright 줄 — 지우면 안 됩니다).
@@ -372,9 +484,11 @@ export function MobileNoPrice({ items, activeTheme, onPickTheme, ad = null }) {
     <div className="np-mobile">
       <TvTicker />
       <NewsHeatPanel items={items} activeTheme={activeTheme} onPick={onPickTheme} />
+      <TrendPanel />
       <DisclosurePanel />
       {ad && <div className="mi-ad">{ad}</div>}
       <SchedulePanel />
+      <InsiderPanel />
     </div>
   );
 }

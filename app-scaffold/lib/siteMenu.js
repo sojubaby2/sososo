@@ -44,6 +44,8 @@ const ALL_MENU = [
   { href: "/analyzer", label: "종목 분석기", short: "종목 분석기", icon: "target" },
   // [2026-10-27 추가] DART 공시 일정·주요 공시(app/disclosure)
   { href: "/disclosure", label: "공시 일정", short: "공시 일정", icon: "calendar" },
+  // [2026-12-07 추가] 내부자 매매(app/insider) — 임원·대주주가 자기 회사 주식을 늘리거나 줄인 신고(DART)
+  { href: "/insider", label: "내부자 매매", short: "내부자 매매", icon: "usercheck" },
   // [2026-11-15 추가] 실적 캘린더(app/earnings) — 분기 실적 발표일 + 영업이익 비교
   { href: "/earnings", label: "실적 캘린더", short: "실적 캘린더", icon: "calcheck" },
   // [2026-10-26 변경] 바깥 DART 링크 → 우리 사이트 공모주 페이지(app/ipo, 3시간마다 자동 갱신)

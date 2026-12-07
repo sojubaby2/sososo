@@ -4164,3 +4164,61 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 .np-mobile .np-tile { min-height: 62px; }
 .np-mobile .np-row { padding: 11px 0; }
 @media (prefers-reduced-motion: reduce) { .np-tile { transition: none; } }
+
+/* ── [2026-12-07] 새 칸 3가지: 요즘 뜨는 테마 · 공시 한 줄 요약 · 내부자 매매 ──
+   재성님: "허전해졌으니까 채울만한거 아이디어 내봐" → "1,2,3번 먼저" */
+.np-sum { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+.np-sum.big { color: var(--amber); }
+.np-sum.bad { color: var(--down); }
+.np-trend { counter-reset: none; }
+.np-trend .np-row { align-items: center; }
+.np-rank { flex-shrink: 0; width: 18px; font-size: 13px; font-weight: 700; color: var(--ink-soft); text-align: center; }
+.np-trend li:nth-child(-n+3) .np-rank { color: var(--amber); }
+.np-trend .np-row-body { flex: 1; }
+.np-spark { flex-shrink: 0; display: inline-flex; align-items: flex-end; gap: 2px; height: 22px; }
+.np-spark i { display: block; width: 4px; border-radius: 1px; background: #f3b45c; }
+.np-spark i.zero { background: var(--border); }
+.np-spark i:last-child { background: #c2610a; }
+.np-delta { flex-shrink: 0; min-width: 58px; text-align: right; font-size: 12.5px; font-weight: 700; color: var(--amber); }
+.dc-sum { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.dc-sum.big { color: var(--amber); }
+.dc-sum.bad { color: var(--down); }
+
+.tt-board { padding: 16px 18px; margin-bottom: 20px; }
+.tt-head { margin-bottom: 12px; }
+.tt-title { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.tt-title svg { color: var(--amber); }
+.tt-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; }
+.tt-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+.tt-grid li { border-top: 1px solid var(--border); }
+.tt-grid li:nth-child(-n+2) { border-top: 0; }
+.tt-card { display: flex; align-items: center; gap: 10px; padding: 10px 2px; color: var(--ink); text-decoration: none; min-width: 0; }
+.tt-card:hover .tt-body b { text-decoration: underline; }
+.tt-rank { flex-shrink: 0; width: 22px; text-align: center; font-size: 15px; font-weight: 700; color: var(--ink-soft); }
+.tt-grid li:nth-child(-n+3) .tt-rank { color: var(--amber); }
+.tt-body { flex: 1; min-width: 0; }
+.tt-body b { display: block; font-size: 14.5px; font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
+.tt-meta { display: block; margin-top: 1px; font-size: 12px; color: var(--ink-soft); }
+.tt-delta { flex-shrink: 0; min-width: 64px; text-align: right; font-size: 13.5px; font-weight: 700; color: var(--amber); }
+.tt-fall { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; color: var(--ink-soft); }
+.tt-fall b { font-weight: 600; margin-right: 2px; }
+.tt-fall-chip { padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--ink-muted); text-decoration: none; white-space: nowrap; }
+.tt-fall-chip:hover { color: var(--ink); border-color: var(--ink-soft); }
+@media (max-width: 760px) {
+  .tt-grid { grid-template-columns: 1fr; }
+  .tt-grid li:nth-child(2) { border-top: 1px solid var(--border); }
+  .tt-board { padding: 14px 14px; }
+}
+
+.in-wrap { overflow-x: auto; }
+.in-table td { font-size: 13.5px; line-height: 1.45; word-break: keep-all; }
+.in-table th.num { text-align: right; }
+.in-note { margin: -4px 0 10px; font-size: 12.5px; }
+.in-buy { color: var(--amber); font-weight: 600; }
+.in-sell { color: var(--ink-muted); font-weight: 600; }
+.in-rate { font-weight: 500; color: var(--ink-soft); }
+.in-badge { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #fff; background: #c2610a; white-space: nowrap; }
+.in-badge.soft { margin: 0 0 0 6px; color: var(--ink-soft); background: var(--surface-2, rgba(127,127,127,0.14)); font-weight: 600; }
+@media (max-width: 760px) {
+  .in-table { min-width: 560px; }
+}

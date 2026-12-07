@@ -25,6 +25,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { themePath } from "../../lib/themeSlug";
 import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
+import ThemeTrendBoard from "../../components/ThemeTrendBoard"; // [2026-12-07] 요즘 뜨는 테마 순위(우리 속보로 만든 순위)
 import { extractThemes } from "../../lib/todayBrief"; // 속보 한 건이 어느 테마인지(홈과 같은 규칙)
 import { loadUsThemes, usThemesForKorean } from "../../lib/usThemesClient";
 const UsThemesPanel = dynamic(() => import("./UsThemesPanel"), { ssr: false, loading: () => <p className="ec-empty">미국 테마를 불러오는 중…</p> });
@@ -459,6 +460,8 @@ export default function ThemesClient() {
         {market === "us" && <UsThemesPanel query={query} onPickKorean={pickKorean} />}
 
         {market === "kr" && (<>
+        {/* [2026-12-07] 요즘 뜨는 테마 순위 — 검색 중에는 숨김 */}
+        {!query.trim() && <ThemeTrendBoard />}
         {/* [2026-11-17] 분야 단추 — 테마가 250개라 분야별로 골라 보기. 검색어를 넣으면 분야와 상관없이 전체에서 찾음 */}
         <div className="theme-groups" role="tablist" aria-label="테마 분야">
           {["전체", ...THEME_GROUP_NAMES].map((g) => (

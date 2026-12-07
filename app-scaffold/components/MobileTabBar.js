@@ -35,6 +35,7 @@ import {
   Sunrise,
   Target,
   CalendarCheck,
+  UserCheck,
   X,
 } from "lucide-react";
 import { MENU, FOOTER_LINKS, isMenuActive } from "../lib/siteMenu";
@@ -65,6 +66,8 @@ const ICONS = {
   target: Target,
   // [2026-11-15 추가] 실적 캘린더
   calcheck: CalendarCheck,
+  // [2026-12-07 추가] 내부자 매매
+  usercheck: UserCheck,
 };
 
 export default function MobileTabBar() {

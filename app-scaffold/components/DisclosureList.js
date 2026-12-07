@@ -6,6 +6,8 @@
 // 날짜별로 묶어서 보여 주고, 회사 이름을 누르면 종목 페이지, 공시 제목을 누르면 DART 원문(새 창)으로 갑니다.
 
 import { useMemo, useState } from "react";
+// [2026-12-07] 수주·실적 공시 한 줄 요약(계약금액·작년 매출 대비, 매출·영업이익)
+import { summaryLine, summaryTone } from "../lib/discSummary";
 
 const DAY = ["일", "월", "화", "수", "목", "금", "토"];
 const dayText = (iso) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일(${DAY[new Date(`${iso}T00:00:00Z`).getUTCDay()]})`;
@@ -70,6 +72,7 @@ export default function DisclosureList({ items, categories }) {
                 </a>
                 <a className="dc-title" href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${it.rceptNo}`} target="_blank" rel="noopener noreferrer">
                   {it.title}
+                  {summaryLine(it.sum) && <span className={`dc-sum ${summaryTone(it.sum)}`}>{summaryLine(it.sum)}</span>}
                 </a>
               </li>
             ))}

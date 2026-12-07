@@ -50,7 +50,7 @@ import { loadThemeMomentum } from "../lib/themeMomentumClient";
 // [2026-12-07] 시세 끄기 — 재성님: "시세 일단 다 빼고 그 자리 채워봐" (설명: lib/priceMode.js)
 //   SHOW_PRICES가 false인 동안 이 화면은 가격 자료를 받지 않고, 빈자리를 components/NoPricePanels.js의 칸으로 채웁니다.
 import { SHOW_PRICES } from "../lib/priceMode";
-import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice } from "../components/NoPricePanels";
+import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel } from "../components/NoPricePanels";
 // [2026-10-27 추가] 휴대폰 전용 홈 탭(속보·시장·관심) — lib/mobileTab.js 설명 참고
 import {
   HOME_TAB_REQUEST,
@@ -1498,7 +1498,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
               <AdSlot kind="display" />
             </div>
             {/* [2026-12-07] 시세를 끈 동안: "오늘의 예측"(미국 시세로 만든 글) 대신 앞으로 2주 투자 일정 */}
-            {SHOW_PRICES ? <DailyOutlookBanner /> : <div className="desk-only np-left"><SchedulePanel /></div>}
+            {SHOW_PRICES ? <DailyOutlookBanner /> : <div className="desk-only np-left"><SchedulePanel /><InsiderPanel /></div>}
             {/* [2026-10-28] 재성님: "이쪽 칸 비우고 광고로 넣는게 낫지않아?" → 이어서
                 "hot테마를 아예 오른쪽으로 배치해버리면 안되나? 왼쪽 공간에는 지금처럼 긴 광고를 2개정도 넣고"
                 → HOT 테마는 오른쪽 칸(대표 종목 아래)으로 옮기고, 왼쪽은 오늘의 예측 + 광고 2개.
@@ -1656,6 +1656,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             ) : (
               <div className="desk-only np-right">
                 <NewsHeatPanel items={items} activeTheme={filter?.kind === "theme" ? filter.value : null} onPick={(t) => toggleFilter("theme", t)} />
+                {/* [2026-12-07] 요즘 뜨는 테마(우리 속보로 만든 순위) */}
+                <TrendPanel />
                 <DisclosurePanel />
               </div>
             )}

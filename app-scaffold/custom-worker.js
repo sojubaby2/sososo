@@ -67,6 +67,11 @@ export default {
       ctx.waitUntil(
         handler.fetch(new Request("https://newsmeme.co.kr/api/earnings?refresh=1"), env, ctx).then((r) => r.text()).catch(() => null)
       );
+      // [2026-12-07 추가] 내부자 매매(임원·대주주 주식 변동) 자료도 매시간 뒤에서 미리 받아 둠(lib/insider.js)
+      //   원래 돌던 매시 15분 실행에 얹은 것이라 추가 요금이 없습니다.
+      ctx.waitUntil(
+        handler.fetch(new Request("https://newsmeme.co.kr/api/insider?refresh=1"), env, ctx).then((r) => r.text()).catch(() => null)
+      );
       return;
     }
     const secret = encodeURIComponent(env.CRON_SECRET || "");

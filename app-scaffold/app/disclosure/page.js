@@ -86,6 +86,7 @@ export default async function DisclosurePage() {
     market: x.market,
     title: x.title,
     cat: x.cat,
+    ...(x.sum ? { sum: x.sum } : {}), // [2026-12-07] 수주·실적 한 줄 요약
   }));
   const cats = CATEGORIES.map(({ key, label }) => ({ key, label }));
 
