@@ -47,6 +47,7 @@ import {
   setPendingHomeTab,
 } from "../lib/mobileTab";
 import { useWatchlist } from "../lib/watchlist";
+import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
 
 // lib/siteMenu.js의 icon 이름 → 그림
 const ICONS = {
@@ -207,8 +208,9 @@ export default function MobileTabBar() {
             {label}
           </Link>
         ))}
+        {/* [2026-12-07] 시세를 끈 동안: 브리핑(가격으로 만든 글) 대신 공시 일정으로 */}
         <Link
-          href="/briefing"
+          href={SHOW_PRICES ? "/briefing" : "/disclosure"}
           className={`m-tab ${activeKey === "briefing" ? "on" : ""}`}
           aria-current={activeKey === "briefing" ? "page" : undefined}
           onClick={() => setMenuOpen(false)}
@@ -216,7 +218,7 @@ export default function MobileTabBar() {
           <span className="m-tab-ico">
             <Sunrise size={21} strokeWidth={activeKey === "briefing" ? 2.4 : 1.9} />
           </span>
-          브리핑
+          {SHOW_PRICES ? "브리핑" : "공시"}
         </Link>
         <Link
           href={hrefForTab("watch")}

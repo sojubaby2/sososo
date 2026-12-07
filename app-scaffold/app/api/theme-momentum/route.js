@@ -51,6 +51,8 @@
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import rawThemeData from "../../../lib/themeData.json";
 import { fetchLatestAvailable } from "../../../lib/krxOpenApi";
 // [2026-11-17 추가] 재성님: "뭐 클릭하면 버벅버벅" — 이 주소는 부를 때마다 거래소(KRX)에 전 종목 시세를 3번
@@ -165,6 +167,7 @@ function aggregateByTheme(stockChanges) {
 }
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   let data = null;
   try {
     data = await memo("theme-momentum", 10 * 60 * 1000, loadCached);

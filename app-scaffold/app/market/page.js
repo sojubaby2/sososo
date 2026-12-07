@@ -19,6 +19,8 @@ import { getMarketFlow } from "../../lib/investorFlow";
 import { marketHeadline, marketPoints } from "../../lib/marketReport";
 import { pct1, tone, eok, heat, IndexCard } from "../../components/MarketParts";
 import { memo } from "../../lib/memoCache";
+import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
+import { redirect } from "next/navigation";
 
 // [2026-10-27] 저장소(Redis) 읽기는 "매번 새로" 방식이라 미리 만들어 두는 페이지와 함께 쓰면 오류가 납니다.
 export const dynamic = "force-dynamic";
@@ -133,6 +135,9 @@ async function buildIndexData() {
 const getIndexData = () => memo("market-index", 120 * 1000, buildIndexData);
 
 export default async function MarketIndexPage() {
+  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 이 화면은 쉽니다 — 가격 자료로만 만들어지는 화면이라 홈으로 보냄.
+  //   SHOW_PRICES를 true로 되돌리면 그대로 다시 열립니다.
+  if (!SHOW_PRICES) redirect("/");
   let data = null;
   try {
     data = await getIndexData();

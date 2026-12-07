@@ -29,6 +29,8 @@
 // 그래서 이 둘은 캐시 히트/미스와 상관없이 매 요청마다 새로 계산해서
 // 내려주고, 정말 무거운 scanAllStocksForPatterns 결과만 캐시함.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { getRedis } from "../../../lib/redis";
 import { getStoredDayCount, HISTORY_LOOKBACK_DAYS } from "../../../lib/priceHistory";
 import { PATTERN_DEFS } from "../../../lib/patternDetection";
@@ -54,6 +56,7 @@ const CACHE_HEADERS = {
 };
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const redis = getRedis();
   if (!redis) {
     return Response.json({ error: "Redis(Upstash) 환경변수가 아직 설정되지 않았습니다." }, { status: 500 });

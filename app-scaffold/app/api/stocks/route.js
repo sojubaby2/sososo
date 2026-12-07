@@ -1,3 +1,5 @@
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 // GET /api/stocks?basDt=YYYYMMDD&code=005930&numOfRows=50&pageNo=1
 //
 // [2026-09-07 변경] 예전엔 공공데이터포털(apis.data.go.kr) KRX API를 썼는데,
@@ -124,6 +126,7 @@ async function fetchLatestAvailable(maxAttempts = 5) {
 }
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const { searchParams } = new URL(request.url);
   const explicitBasDt = searchParams.get("basDt");
   const code = searchParams.get("code"); // optional: look up one stock (부분 일치)

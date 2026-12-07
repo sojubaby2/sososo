@@ -14,12 +14,15 @@
 // Not on a schedule — 재성 triggers this manually (e.g. by opening the
 // URL with the secret) until { done: true } comes back.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { getRedis } from "../../../lib/redis";
 import { backfillHistory } from "../../../lib/priceHistory";
 
 export const maxDuration = 60;
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   // Reuses CRON_SECRET rather than adding yet another env var — this is an
   // admin-only manual trigger, not something anything else needs to call.
   const cronSecret = process.env.CRON_SECRET;

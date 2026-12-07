@@ -154,6 +154,21 @@ function useShared() {
 // 2) 오늘 주요 공시 — 주가에 영향이 큰 종류만 골라서(금융감독원 DART)
 // ─────────────────────────────────────────────────────────────
 const KEY_CATS = ["deal", "buyback", "free", "paid", "owner", "earn", "ma", "bond", "cut", "warn"];
+// [2026-12-07 고침] 공시 자료의 종류(cat)는 "deal" 같은 글자 하나로 옵니다.
+//   처음에 { key, label } 묶음인 줄 알고 r.cat.key로 읽어서, 실제 사이트에서 이 칸이 통째로 안 보였습니다.
+const CAT_LABEL = {
+  deal: "수주·계약",
+  buyback: "자사주",
+  free: "무상증자",
+  paid: "유상증자",
+  owner: "최대주주 변경",
+  earn: "실적",
+  ma: "합병·분할",
+  bond: "사채 발행",
+  cut: "감자",
+  warn: "거래 주의",
+};
+const catKey = (r) => (typeof r?.cat === "string" ? r.cat : r?.cat?.key || "");
 const DISC_MAX = 7;
 
 // "[기재정정]단일판매ㆍ공급계약체결(자율공시)" → "단일판매ㆍ공급계약체결"
@@ -167,7 +182,7 @@ export function DisclosurePanel() {
   const data = useShared();
   const rows = useMemo(() => {
     const recent = Array.isArray(data?.disc?.recent) ? data.disc.recent : [];
-    const picked = recent.filter((r) => r?.cat && KEY_CATS.includes(r.cat.key) && r.name);
+    const picked = recent.filter((r) => KEY_CATS.includes(catKey(r)) && r.name);
     if (!picked.length) return { day: "", list: [] };
     const day = picked[0].date; // 접수번호 순(최신 먼저)이라 맨 앞이 가장 최근 날짜
     return { day, list: picked.filter((r) => r.date === day).slice(0, DISC_MAX) };
@@ -190,7 +205,7 @@ export function DisclosurePanel() {
         {rows.list.map((r) => (
           <li key={r.rceptNo}>
             <a className="np-row" href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${r.rceptNo}`} target="_blank" rel="noopener noreferrer" title="금융감독원 전자공시에서 원문 보기">
-              <span className={`np-tag ${r.cat.key === "warn" ? "warn" : ""}`}>{r.cat.label}</span>
+              <span className={`np-tag ${catKey(r) === "warn" ? "warn" : ""}`}>{CAT_LABEL[catKey(r)] || "공시"}</span>
               <span className="np-row-body">
                 <b>{r.name}</b> <span className="np-row-text">{cleanTitle(r.title)}</span>
               </span>

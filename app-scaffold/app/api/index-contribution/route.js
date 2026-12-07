@@ -8,6 +8,8 @@
 //   · top / text: 홈 화면에 나갈 문구 (빈 값이면 기준 미달 — 예: 코스피는 올랐는데 오른 테마가 없음)
 // 비용 0원(야후 무료, AI·Redis 안 씀). 5분 동안 같은 값을 재사용합니다.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { fetchDomesticQuotes, fetchEtfQuotes } from "../../../lib/quotes";
 import { KR_THEME_MEMBER_CODES } from "../../../lib/krThemes";
 import {
@@ -20,6 +22,7 @@ import {
 export const revalidate = 300;
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const started = Date.now();
   const [memberQuotes, kospiQuotes, capTable] = await Promise.all([
     fetchDomesticQuotes(KR_THEME_MEMBER_CODES.map((code) => ({ code, market: "코스피" }))).catch(() => new Map()),

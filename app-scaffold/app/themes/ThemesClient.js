@@ -24,12 +24,24 @@ import dynamic from "next/dynamic";
 // [2026-12-04] 전체 테마 목록의 테마 이름을 테마별 전용 페이지(/themes/로봇 등)로 연결 — 검색엔진이 새 페이지를 찾아가는 길
 import Link from "next/link";
 import { themePath } from "../../lib/themeSlug";
+import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
+import { extractThemes } from "../../lib/todayBrief"; // 속보 한 건이 어느 테마인지(홈과 같은 규칙)
 import { loadUsThemes, usThemesForKorean } from "../../lib/usThemesClient";
 const UsThemesPanel = dynamic(() => import("./UsThemesPanel"), { ssr: false, loading: () => <p className="ec-empty">미국 테마를 불러오는 중…</p> });
 
 const THEMES = getThemesGrouped(); // [{ theme, stocks: [{theme,name,code,market}] }, ...]
 
+// [2026-12-07] 시세를 끈 동안(lib/priceMode.js)에는 등락률 대신 "오늘 속보 N건"을 보여 줍니다(없으면 빈칸).
+//   재성님: "등락률은 안 나오더라도 등락이 높은 순으로 배치가 가능한지?" → 순서만 등락률로 세워도 거래소 시세를
+//   쓰는 것은 같아서(숫자를 숨길 뿐), 시세를 끈 동안에는 "오늘 속보가 많은 테마 순"으로 세웁니다.
 function ChangeTag({ value }) {
+  if (!SHOW_PRICES) {
+    return typeof value === "number" && value > 0 ? (
+      <span className="lp lp-news" title={`오늘 이 테마에 걸린 속보 ${value}건`}>
+        속보 {value}
+      </span>
+    ) : null;
+  }
   if (typeof value !== "number") return <span className="flat mono">—</span>;
   const isUp = value > 0, isDown = value < 0;
   const cls = isUp ? "up" : isDown ? "down" : "flat";
@@ -69,12 +81,25 @@ function AboutThemesSection() {
         치료제처럼 사업 내용이 겹치는 경우가 대부분이고, 특정 사건이나 정책에 함께 노출되는 경우도 있습니다.
         이 페이지는 그 묶음을 테마 이름별로 정리해, 어떤 종목이 어디에 속하는지 한 번에 볼 수 있게 한 표입니다.
       </p>
-      <h3 style={aboutH3Style}>등락률은 어떤 숫자인가요</h3>
-      <p style={aboutPStyle}>
-        각 종목 옆의 숫자는 선택한 기간(1주일 또는 1개월) 동안의 누적 등락률입니다. 테마 이름 옆의 숫자는 그
-        테마에 속한 종목들의 등락률을 모아 계산한 값으로, 테마 전체가 그 기간에 얼마나 움직였는지를 가늠하는
-        용도입니다. 목록은 등락률이 높은 테마부터 위에 보이도록 정렬됩니다.
-      </p>
+      {SHOW_PRICES ? (
+        <>
+          <h3 style={aboutH3Style}>등락률은 어떤 숫자인가요</h3>
+          <p style={aboutPStyle}>
+            각 종목 옆의 숫자는 선택한 기간(1주일 또는 1개월) 동안의 누적 등락률입니다. 테마 이름 옆의 숫자는 그
+            테마에 속한 종목들의 등락률을 모아 계산한 값으로, 테마 전체가 그 기간에 얼마나 움직였는지를 가늠하는
+            용도입니다. 목록은 등락률이 높은 테마부터 위에 보이도록 정렬됩니다.
+          </p>
+        </>
+      ) : (
+        <>
+          <h3 style={aboutH3Style}>테마 옆 &ldquo;속보&rdquo; 숫자는 무엇인가요</h3>
+          <p style={aboutPStyle}>
+            테마 이름 옆의 숫자는 오늘 그 테마로 분류된 속보가 몇 건 들어왔는지입니다. 목록은 오늘 속보가 많은
+            테마부터 위에 보이도록 정렬되며, 주가의 오르내림과는 다른 기준입니다. 속보가 많다는 것은 그 테마가
+            오늘 시장에서 자주 언급됐다는 뜻이지, 주가가 올랐다는 뜻은 아닙니다.
+          </p>
+        </>
+      )}
       <h3 style={aboutH3Style}>테마에 묶였다는 것의 의미</h3>
       <p style={aboutPStyle}>
         어떤 종목이 테마에 들어 있다는 것은 그 재료와 사업적으로 연결될 여지가 있다는 뜻이지, 실적에 실제로
@@ -84,7 +109,7 @@ function AboutThemesSection() {
       </p>
       <h3 style={aboutH3Style}>투자 추천이 아닙니다</h3>
       <p style={aboutPStyle}>
-        이 표는 종목을 추천하거나 매수·매도를 권유하지 않습니다. 테마 구성과 과거 등락률을 정리해 보여주는
+        이 표는 종목을 추천하거나 매수·매도를 권유하지 않습니다. 테마 구성{SHOW_PRICES ? "과 과거 등락률" : "과 오늘 나온 속보"}을 정리해 보여주는
         것까지가 역할이며, 판단과 책임은 투자자 본인에게 있습니다.
       </p>
     </section>
@@ -156,6 +181,7 @@ export default function ThemesClient() {
   const [market, setMarket] = useState("kr");
   const [usData, setUsData] = useState(null); // 한국 테마 아래 "미국에서는" 한 줄에 쓰는 자료
   useEffect(() => {
+    if (!SHOW_PRICES) return; // [2026-12-07] 시세 끄기 — 미국 테마 시세(야후)를 받지 않음
     if (new URLSearchParams(window.location.search).get("m") === "us") setMarket("us");
     loadUsThemes().then(setUsData);
   }, []);
@@ -216,6 +242,24 @@ export default function ThemesClient() {
   }, []);
 
   useEffect(() => {
+    // [2026-12-07] 시세를 끈 동안: 등락률 대신 오늘 속보를 받아 테마별 건수를 셉니다(같은 칸에 넣어 정렬에 그대로 씀).
+    if (!SHOW_PRICES) {
+      fetch("/api/feed?limit=250")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+          const count = {};
+          for (const it of d?.items || []) {
+            const t = Date.parse(it.pubDate || "");
+            if (!Number.isFinite(t) || new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10) !== today) continue;
+            for (const th of extractThemes(it)) count[th] = (count[th] || 0) + 1;
+          }
+          setRawThemeChanges(Object.entries(count).map(([theme, n]) => ({ theme, change1W: n, change1M: n })));
+          setLoadState("ready");
+        })
+        .catch(() => setLoadState("ready"));
+      return;
+    }
     loadThemeMomentum() // [2026-11-17] 홈에서 이미 받았으면 그대로 써서 바로 뜸 (lib/themeMomentumClient.js)
       .then((data) => {
         if (!data || data.error || !data.themeChanges) {
@@ -280,7 +324,14 @@ export default function ThemesClient() {
       <>
         <div className="theme-heading">
           <h2>{group.theme}</h2>
-          <span className="text-xs" style={{ color: "var(--ink-muted)", fontSize: 12 }}>{rangeLabel} 누적 등락률 기준{baseDay ? ` · ${baseDay} 종가까지` : ""}</span>
+          {SHOW_PRICES ? (
+            <span className="text-xs" style={{ color: "var(--ink-muted)", fontSize: 12 }}>{rangeLabel} 누적 등락률 기준{baseDay ? ` · ${baseDay} 종가까지` : ""}</span>
+          ) : (
+            /* [2026-12-07] 시세를 끈 동안: 이 테마 전용 페이지(종목 목록·최근 속보)로 가는 링크 */
+            <Link href={themePath(group.theme)} prefetch={false} style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-muted)" }}>
+              이 테마 속보 보기 →
+            </Link>
+          )}
           {isPoliticalTheme(group.theme) && (
             <span className="political-tag">
               <ShieldAlert size={12} />정치테마주 — 사업 실적과 무관한 인맥 기반 편입, 투자 주의
@@ -297,7 +348,7 @@ export default function ThemesClient() {
               <th>종목명</th>
               <th>코드</th>
               <th>시장</th>
-              <th>{rangeLabel} 등락률</th>
+              {SHOW_PRICES && <th>{rangeLabel} 등락률</th>}
             </tr>
           </thead>
           <tbody>
@@ -308,7 +359,7 @@ export default function ThemesClient() {
                 key={s.code}
                 className="stock-row-click"
                 tabIndex={0}
-                title={`${s.name} 일봉 차트 보기`}
+                title={SHOW_PRICES ? `${s.name} 일봉 차트 보기` : `${s.name} 종목 페이지 보기`}
                 onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -319,11 +370,11 @@ export default function ThemesClient() {
               >
                 <td style={{ fontWeight: 500 }}>
                   {s.name}
-                  {"\u2060"}<CandlestickChart size={13} className="stock-row-chart" aria-hidden="true" />
+                  {SHOW_PRICES && <>{"\u2060"}<CandlestickChart size={13} className="stock-row-chart" aria-hidden="true" /></>}
                 </td>
                 <td className="mono" style={{ color: "var(--ink-muted)" }}>{s.code}</td>
                 <td><span className="market-tag">{s.market}</span></td>
-                <td><ChangeTag value={stockChangeMap[s.code]} /></td>
+                {SHOW_PRICES && <td><ChangeTag value={stockChangeMap[s.code]} /></td>}
               </tr>
             ))}
           </tbody>
@@ -379,7 +430,7 @@ export default function ThemesClient() {
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={market === "us" ? "미국 테마·종목 검색 (예: 원전, 엔비디아, NVDA)" : "테마·종목 검색 (예: 조선 엔진, 나트륨, 한화엔진)"} />
           </div>
           {/* [2026-11-18] 한국 | 미국 — 같은 화면에서 바꿔 보기 */}
-          <div className="range-toggle market-toggle" role="tablist" aria-label="시장 선택">
+          <div className="range-toggle market-toggle" role="tablist" aria-label="시장 선택" style={SHOW_PRICES ? undefined : { display: "none" }}>
             <button type="button" role="tab" aria-selected={market === "kr"} className={`range-toggle-btn ${market === "kr" ? "active" : ""}`} onClick={() => pickMarket("kr")}>
               한국
             </button>
@@ -387,7 +438,7 @@ export default function ThemesClient() {
               미국
             </button>
           </div>
-          <div className="range-toggle" style={market === "us" ? { display: "none" } : undefined}>
+          <div className="range-toggle" style={market === "us" || !SHOW_PRICES ? { display: "none" } : undefined}>
             <button
               type="button"
               className={`range-toggle-btn ${range === "1W" ? "active" : ""}`}
@@ -436,7 +487,11 @@ export default function ThemesClient() {
 
         <div className="theme-layout">
           <aside>
-            <h2 className="section-title">전체 테마 ({sortedThemes.length}) · 🔥 {rangeLabel} 등락률 높은 순{baseDay ? ` (${baseDay} 종가까지)` : ""}</h2>
+            <h2 className="section-title">
+              {SHOW_PRICES
+                ? `전체 테마 (${sortedThemes.length}) · 🔥 ${rangeLabel} 등락률 높은 순${baseDay ? ` (${baseDay} 종가까지)` : ""}`
+                : `전체 테마 (${sortedThemes.length}) · 오늘 속보 많은 순`}
+            </h2>
             <div className="theme-list">
               {sortedThemes.map((t) => {
                 const isActive = selected === t.theme;

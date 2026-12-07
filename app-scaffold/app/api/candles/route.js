@@ -10,6 +10,8 @@
 // 문제가 생겼을 때: 브라우저에서 https://newsmeme.co.kr/api/candles?code=005930
 // 을 열어 보세요. candles가 비어 있으면 야후에서 그 종목을 못 받아온 것입니다.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { fetchDailyCandles } from "../../../lib/candles";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +21,7 @@ const OK_HEADERS = { "Cache-Control": "public, max-age=30, s-maxage=60, stale-wh
 const FAIL_HEADERS = { "Cache-Control": "public, max-age=0, s-maxage=30" };
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const { searchParams } = new URL(request.url);
   const code = String(searchParams.get("code") || "").trim().toUpperCase();
   const market = String(searchParams.get("market") || "").trim();

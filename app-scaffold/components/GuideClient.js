@@ -17,6 +17,7 @@ import Link from "next/link";
 import { Search, X, ChevronLeft, ChevronRight, RotateCcw, Sparkles, Layers, LineChart, Activity, Gauge } from "lucide-react";
 import IndicatorDemo from "./IndicatorDemo";
 import { CATEGORIES, INDICATORS } from "../lib/indicatorCatalog";
+import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
 
 const PANE_TYPES = new Set(["pane-bars", "pane-bars-avg", "pane-oscillator", "pane-oscillator-center", "pane-line", "pane-macd"]);
 const CAT_ICON = { chartform: LineChart, overlay: Layers, oscillator: Activity, other: Gauge };
@@ -283,7 +284,8 @@ export default function GuideClient() {
         </section>
       )}
 
-      <div className="gd-cta">
+      {/* [2026-12-07] 시세를 끈 동안에는 패턴검색으로 가는 안내를 숨김(lib/priceMode.js) */}
+      <div className="gd-cta" style={SHOW_PRICES ? undefined : { display: "none" }}>
         <div>
           <b>배운 지표, 실제 종목에서 확인해 보세요</b>
           <span>패턴검색에서 차트 모양이 비슷한 종목을 찾고, 종목을 누르면 일봉 차트가 바로 열려요.</span>

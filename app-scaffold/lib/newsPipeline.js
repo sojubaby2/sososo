@@ -16,6 +16,7 @@ import { fetchLatestAvailable } from "./krxOpenApi";
 import { getLatestDayRecords } from "./priceHistory"; // [2026-12-03] KRX가 답이 없을 때 쓸 저장본
 // [2026-10-29] AI 부르기는 lib/claude.js 한 곳에서(Haiku 5.5 + 실패 시 4.5 대체 + 비용 계량기 기록)
 import { askJson } from "./claude";
+import { SHOW_PRICES } from "./priceMode"; // [2026-12-07] 시세 끄기
 
 const MAX_STOCKS_PER_PRIMARY_THEME = 6;
 const MAX_STOCKS_PER_SECONDARY_THEME = 3;
@@ -157,6 +158,23 @@ export async function getCachedUniverse(redis) {
   }
 
   // ① KRX는 최대 9초만 기다림(그 안에 못 받으면 저장본으로)
+  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js)에는 한국거래소에 종목 목록을 새로 묻지 않습니다.
+  //   속보에 종목을 붙이려면 "종목 이름 목록"은 꼭 있어야 해서, 마지막으로 저장해 둔 목록을 계속 씁니다
+  //   (저장본이 7일 뒤 사라지지 않게 쓸 때마다 보관 기간을 다시 늘림).
+  //   ★ 남은 일: 이 목록을 금융감독원 DART의 상장사 목록으로 바꾸기 — 그때까지 새로 상장한 종목은 목록에 없습니다.
+  if (!SHOW_PRICES) {
+    const fb = await universeFallback(redis);
+    if (!fb) return null;
+    try {
+      const pack = { companyList: fb.companyList, priceEntries: Array.from(fb.priceMap.entries()), basDt: fb.basDt };
+      await redis.set(UNIVERSE_CACHE_KEY, pack, { ex: UNIVERSE_CACHE_TTL_SECONDS });
+      await redis.set(UNIVERSE_LAST_GOOD_KEY, pack, { ex: 90 * 24 * 60 * 60 });
+    } catch {
+      // 저장 실패는 무시 — 다음 번에 다시 시도
+    }
+    return fb;
+  }
+
   let waitTimer;
   const krx = await Promise.race([
     fetchAllStocksToday().catch(() => null),
@@ -1095,6 +1113,8 @@ export async function matchStocks(title, summary, universeCompanyList) {
 const TIER_ORDER = { direct: 0, primary: 1, secondary: 2 };
 export function finalizeMatches(matches, priceMap) {
   const withPrices = matches.map((m) => {
+    // [2026-12-07] 시세를 끈 동안에는 속보에 가격·등락률을 붙여 저장하지 않음(lib/priceMode.js)
+    if (!SHOW_PRICES) return { ...m };
     const p = priceMap.get(m.code);
     return { ...m, price: p?.price, change: p?.change };
   });

@@ -23,6 +23,7 @@
 import { blogPosts } from "../lib/allBlogPosts";
 import { allStockCodes } from "../lib/stockDirectory";
 import { getMarketDates } from "../lib/marketDay";
+import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { allThemeSlugs } from "../lib/themeSlug"; // [2026-12-04] 테마별 전용 페이지
 
 const SITE_URL = "https://newsmeme.co.kr";
@@ -47,7 +48,9 @@ export default async function sitemap() {
   // 중요도, 0~1)는 검색엔진에 주는 참고값입니다. 뉴스가 계속 올라오는 첫
   // 화면과 패턴검색을 높게, 거의 안 바뀌는 약관·개인정보 안내를 낮게 뒀습니다.
   // /health와 /admin은 내부용이라 일부러 뺐습니다(robots.js에서도 막아둠).
-  const staticPages = [
+  // [2026-12-07] 시세를 끈 동안에는 쉬는 화면(패턴검색·종목 분석기·밤사이 미국·장 마감·장전 브리핑)을 목록에서 뺍니다.
+  const PRICE_ONLY = ["/patterns", "/analyzer", "/overnight", "/market", "/briefing"];
+  const staticPagesAll = [
     { path: "", changeFrequency: "hourly", priority: 1.0 },
     { path: "/patterns", changeFrequency: "daily", priority: 0.9 },
     { path: "/analyzer", changeFrequency: "weekly", priority: 0.8 }, // [2026-11-14] 내 종목 분석기
@@ -74,7 +77,8 @@ export default async function sitemap() {
     { path: "/contact", changeFrequency: "yearly", priority: 0.4 },
     { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },
     { path: "/terms", changeFrequency: "yearly", priority: 0.3 },
-  ].map((page) => ({
+  ];
+  const staticPages = staticPagesAll.filter((p) => SHOW_PRICES || !PRICE_ONLY.includes(p.path)).map((page) => ({
     url: `${SITE_URL}${page.path}`,
     lastModified: now,
     changeFrequency: page.changeFrequency,
@@ -104,7 +108,7 @@ export default async function sitemap() {
   // 날짜 목록은 1시간 저장본(lib/marketDay.js)을 쓰고, 못 읽으면 이 부분만 빠집니다.
   let marketPages = [];
   try {
-    const dates = (await getMarketDates()).slice(1).slice(-60);
+    const dates = SHOW_PRICES ? (await getMarketDates()).slice(1).slice(-60) : [];
     marketPages = dates.map((d) => ({
       url: `${SITE_URL}/market/${d}`,
       lastModified: safeDate(`${d}T18:00:00+09:00`),

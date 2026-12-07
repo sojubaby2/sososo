@@ -10,6 +10,8 @@
 // 보세요. domestic이나 abroad가 null이면 그 시세를 야후에서 못 받아온 것이고,
 // krwPerShare가 null이면 환산 안전장치(국내가와 40% 넘게 차이)가 걸린 것입니다.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { fetchFlagships } from "../../../lib/flagships";
 
 // [2026-11-06 변경] 예전: revalidate = 60 — 그런데 Cloudflare에서 저장본이 제때 안 바뀌어
@@ -22,6 +24,7 @@ const CACHE_HEADERS = {
 };
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   try {
     const result = await fetchFlagships();
     return Response.json(result, { headers: CACHE_HEADERS });

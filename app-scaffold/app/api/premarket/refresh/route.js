@@ -5,6 +5,8 @@
 // 보안: CRON_SECRET이 있어야 실행(아무나 AI 호출을 일으키지 못하게 — 비용 보호)
 // 손으로 시험할 때: /api/premarket/refresh?secret=<CRON_SECRET>&force=1  (오늘 것이 있어도 다시 만듦)
 
+import { SHOW_PRICES } from "../../../../lib/priceMode";
+import { priceOff } from "../../../../lib/priceOff";
 import { getRedis } from "../../../../lib/redis";
 import { refreshPremarket } from "../../../../lib/premarket";
 import { recordRun, RUN_DAILY_OUTLOOK } from "../../../../lib/runStatus";
@@ -15,6 +17,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const cronSecret = process.env.CRON_SECRET;
   const { searchParams } = new URL(request.url);
   if (cronSecret) {

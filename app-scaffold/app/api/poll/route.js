@@ -44,6 +44,8 @@
 // [2026-09-11 추가] 이 엔드포인트가 "마지막으로 언제, 어떤 결과로 돌았는지"를
 // Redis에 남겨둠 — /health 화면에서 cron이 실제로 돌고 있는지 확인하기 위함.
 // 자세한 배경은 lib/runStatus.js 상단 설명 참고.
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { getRedis } from "../../../lib/redis";
 import { appendTodaysSnapshotIfMissing, backfillHistory } from "../../../lib/priceHistory";
 import { runPatternsScanAndCache } from "../../../lib/patternsScan";
@@ -67,6 +69,7 @@ const BACKFILL_DAYS_PER_CYCLE = 24;
 export const maxDuration = 60;
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const cronSecret = process.env.CRON_SECRET;
   if (cronSecret) {
     const { searchParams } = new URL(request.url);

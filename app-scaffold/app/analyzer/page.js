@@ -7,6 +7,8 @@
 import { Suspense } from "react";
 import Header from "../../components/Header";
 import AnalyzerClient from "./AnalyzerClient";
+import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
+import { redirect } from "next/navigation";
 
 export const metadata = {
   title: "내 종목 분석기 — 평단가로 보는 손절·익절·물타기 기준 | 뉴스매매",
@@ -16,6 +18,9 @@ export const metadata = {
 };
 
 export default function AnalyzerPage() {
+  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 이 화면은 쉽니다 — 가격 자료로만 만들어지는 화면이라 홈으로 보냄.
+  //   SHOW_PRICES를 true로 되돌리면 그대로 다시 열립니다.
+  if (!SHOW_PRICES) redirect("/");
   return (
     <>
       {/* [2026-11-15] 위 메뉴가 빠져 있던 것 추가 */}

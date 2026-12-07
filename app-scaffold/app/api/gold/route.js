@@ -1,3 +1,5 @@
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 // GET /api/gold
 //
 // Proxies gold-api.com's live XAU (gold) price. This API is free, needs no
@@ -20,6 +22,7 @@
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   try {
     const res = await fetch("https://api.gold-api.com/price/XAU", {
       next: { revalidate: 300 }, // cache 5 min

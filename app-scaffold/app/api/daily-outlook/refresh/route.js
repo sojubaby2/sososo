@@ -9,6 +9,8 @@
 //   Cloudflare 예약 실행(07:40)이 먼저 만들어 두면 여기(07:50)서는 "이미 있음"으로 건너뜁니다(AI 호출 안 함 → 추가 비용 없음).
 //   예전 코드(lib/dailyOutlook.js의 refreshDailyOutlook)는 지우지 않고 남겨 둡니다(배너가 읽는 getCachedDailyOutlook은 계속 씀).
 
+import { SHOW_PRICES } from "../../../../lib/priceMode";
+import { priceOff } from "../../../../lib/priceOff";
 import { getRedis } from "../../../../lib/redis";
 import { refreshPremarket } from "../../../../lib/premarket";
 import { recordRun, RUN_DAILY_OUTLOOK } from "../../../../lib/runStatus";
@@ -17,6 +19,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const cronSecret = process.env.CRON_SECRET;
   const { searchParams } = new URL(request.url);
   if (cronSecret) {

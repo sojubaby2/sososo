@@ -16,6 +16,8 @@
 // 비용: 0원(야후 무료, AI·Redis 안 씀). 같은 종목 묶음은 1분 동안 공용으로 저장해서
 //   방문자가 몇 명이든 같은 요청은 1분에 한 번만 실제로 처리합니다.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { fetchDomesticQuotes } from "../../../lib/quotes";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,7 @@ const MAX_SYMBOLS = 60;
 const SYMBOL_RE = /^([0-9A-Z]{6})\.(KS|KQ)$/;
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const raw = new URL(request.url).searchParams.get("s") || "";
   const stocks = [];
   for (const s of raw.split(",")) {

@@ -1,3 +1,5 @@
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 // GET /api/market-ticker
 //
 // Combines 원/달러·원/엔 환율(Frankfurter, ECB 기준) + 금 시세(gold-api.com) +
@@ -100,6 +102,7 @@ async function fetchFredLatest(seriesId, apiKey) {
 }
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const fredKey = process.env.FRED_API_KEY;
   const result = { usd: null, jpy: null, gold: null, wti: null, brent: null, fxDate: null };
 

@@ -21,7 +21,14 @@
 //   재성님: "이 메뉴들이 눈에 너무 안띄어" → PC 위 메뉴에 그림·꼬리표를 붙여 눈에 띄게(components/Header.js)
 //   ★ 꼬리표를 없애려면 그 줄의 badge: "..." 를 지우면 됩니다.
 //   pc: PC 위 메뉴 줄에서만 쓰는 짧은 이름(메뉴가 9개라 한 줄에 들어가게). 없으면 label을 씀.
-export const MENU = [
+import { SHOW_PRICES } from "./priceMode";
+
+// [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 가격으로 만드는 메뉴는 숨깁니다.
+//   재성님: "패턴검색은 아예 없애버려야겠네 / 종목 분석기도 그렇고" + 장전·장 마감 브리핑(야후·네이버·거래소 숫자로 만든 글)
+//   메뉴 줄 자체는 지우지 않았습니다 — SHOW_PRICES를 true로 되돌리면 그대로 다시 나옵니다.
+const PRICE_ONLY_MENUS = ["/briefing", "/market", "/patterns", "/analyzer"];
+
+const ALL_MENU = [
   // [2026-10-29 순서 변경] 재성님: "홈, 장전브리핑, 장마감 정리, 테마별 종목정리, 패턴검색, 공시일정, 공모주정보, 차트가이드, 칼럼"
   // [2026-11-23] 재성님: 네이버 검색 결과 아래에 뜨는 메뉴 이름을 "실시간 뉴스 속보 · 한국·미국 테마별 종목 · 장 마감 브리핑"으로
   //   → 네이버는 사이트 메뉴 글자를 그대로 가져가므로 메뉴 이름을 바꿨습니다.
@@ -44,6 +51,8 @@ export const MENU = [
   { href: "/guide", label: "차트 가이드", short: "차트 가이드", icon: "line" },
   { href: "/blog", label: "칼럼", short: "칼럼", icon: "book" },
 ];
+
+export const MENU = SHOW_PRICES ? ALL_MENU : ALL_MENU.filter((m) => !PRICE_ONLY_MENUS.includes(m.href));
 
 // 맨 아래 작은 글씨 링크들(components/SiteFooterNav.js와 휴대폰 "전체" 창 아래쪽)
 export const FOOTER_LINKS = [

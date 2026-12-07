@@ -32,6 +32,8 @@ import { getMarketFlow } from "../../../lib/investorFlow";
 import { marketHeadline, marketPoints, wonText } from "../../../lib/marketReport";
 // [2026-10-29] 숫자 모양·지수 카드는 /market 목록 화면과 같이 씀
 import { pct, pct1, tone, won, eok, heat, IndexCard } from "../../../components/MarketParts";
+import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄기
+import { redirect } from "next/navigation";
 
 // [2026-10-27] 저장소(Redis) 읽기는 "매번 새로" 방식이라 미리 만들어 두는 페이지와 함께 쓰면 오류가 납니다.
 // 그래서 요청 때 만들고, 무거운 계산 결과는 lib/marketDay.js가 날짜별로 저장해 둔 것을 씁니다(Redis 읽기 횟수는 같음).
@@ -198,6 +200,9 @@ function StockTable({ title, rows }) {
 }
 
 export default async function MarketDayPage({ params }) {
+  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 이 화면은 쉽니다 — 가격 자료로만 만들어지는 화면이라 홈으로 보냄.
+  //   SHOW_PRICES를 true로 되돌리면 그대로 다시 열립니다.
+  if (!SHOW_PRICES) redirect("/");
   const d = await getMarketDay(params.date);
   if (!d) notFound();
 

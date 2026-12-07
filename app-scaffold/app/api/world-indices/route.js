@@ -10,6 +10,8 @@
 // 그대로 보여줍니다. 지도에서 특정 나라만 "—"로 비어 있을 때 여기부터 보세요.
 // (민감한 정보가 아니라 종목기호뿐이라 시크릿 없이 열어둡니다.)
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { buildWorldIndices } from "../../../lib/worldIndices";
 
 export const revalidate = 300; // 5분
@@ -19,6 +21,7 @@ const CACHE_HEADERS = {
 };
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const { searchParams } = new URL(request.url);
   const wantDebug = searchParams.get("debug") === "1";
 

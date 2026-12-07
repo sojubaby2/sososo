@@ -22,6 +22,8 @@
 // 민감한 정보가 없어서(종목코드와 공개 시세뿐) 따로 잠그지 않았습니다.
 // 나중에 필요 없어지면 이 폴더를 통째로 지우면 됩니다.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { fetchEtfQuotes } from "../../../lib/quotes";
 import { KR_THEMES, KR_ETF_SYMBOLS } from "../../../lib/krThemes";
 import { US_THEMES, US_ETF_SYMBOLS } from "../../../lib/usThemes";
@@ -29,6 +31,7 @@ import { US_THEMES, US_ETF_SYMBOLS } from "../../../lib/usThemes";
 export const revalidate = 300; // 5분
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const [kr, us] = await Promise.all([
     fetchEtfQuotes(KR_ETF_SYMBOLS).catch(() => new Map()),
     fetchEtfQuotes(US_ETF_SYMBOLS).catch(() => new Map()),

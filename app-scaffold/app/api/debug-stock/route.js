@@ -12,6 +12,8 @@
 // 되게). name 파라미터는 종목명 "일부"만 포함되면 매칭됨(정확한 종목코드를
 // 몰라도 되게, 예: "삼부"만 넣어도 삼부토건이 걸림).
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { getRedis } from "../../../lib/redis";
 import { buildPriceSeriesForAllStocks } from "../../../lib/priceHistory";
 import {
@@ -28,6 +30,7 @@ import {
 export const maxDuration = 60;
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const cronSecret = process.env.CRON_SECRET;
   const { searchParams } = new URL(request.url);
   if (cronSecret) {

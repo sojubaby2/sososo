@@ -8,6 +8,8 @@
 // 보안: 다른 자동작업(/api/poll)과 같은 CRON_SECRET이 있어야 실행됩니다(아무나 야후 요청을 일으키지 못하게).
 // 손으로 시험할 때: /api/market-close?secret=<CRON_SECRET>&force=1  (시간 조건을 무시하고 한 번 실행)
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { getRedis } from "../../../lib/redis";
 import { runMarketCloseStep } from "../../../lib/marketClose";
 // [2026-10-29 추가] 같은 예약 실행에서 그날 투자자별 수급(개인·외국인·기관)도 저장 — 장 마감 정리 "누가 사고, 누가 팔았나"
@@ -17,6 +19,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request) {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const cronSecret = process.env.CRON_SECRET;
   const { searchParams } = new URL(request.url);
   if (cronSecret) {

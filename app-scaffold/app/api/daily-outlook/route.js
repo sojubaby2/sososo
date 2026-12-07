@@ -6,6 +6,8 @@
 // app/api/daily-outlook/refresh/route.js가 cron-job.org에 의해 매일 아침
 // 한 번만 실행함. 자세한 설명은 lib/dailyOutlook.js 참고.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { getRedis } from "../../../lib/redis";
 import { getCachedDailyOutlook } from "../../../lib/dailyOutlook";
 
@@ -14,6 +16,7 @@ import { getCachedDailyOutlook } from "../../../lib/dailyOutlook";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   const redis = getRedis();
   if (!redis) {
     return Response.json(

@@ -5,6 +5,8 @@
 //   자료: 야후 차트(무료) — 종목 10개, 5분 간격 하루치. 시세는 15~20분 늦을 수 있습니다.
 //   비용: 5분에 한 번만 실제로 받습니다(방문자가 몇 명이든 같은 저장본을 나눠 씀). 비밀값 없음.
 
+import { SHOW_PRICES } from "../../../lib/priceMode";
+import { priceOff } from "../../../lib/priceOff";
 import { memo } from "../../../lib/memoCache";
 
 export const dynamic = "force-dynamic";
@@ -69,6 +71,7 @@ const cached = () =>
   });
 
 export async function GET() {
+  if (!SHOW_PRICES) return priceOff(); // [2026-12-07] 시세 끄기 — 바깥에 묻지 않고 바로 끝냄(lib/priceOff.js)
   try {
     const data = await cached();
     return Response.json(data, { headers: { "Cache-Control": "public, max-age=0, s-maxage=120" } });

@@ -34,6 +34,7 @@ import { themeFromSlug, slugOfTheme, themePath, themeKeyword } from "../../../li
 import { getRecentFeed, kstDateTimeText } from "../../../lib/recentFeed";
 import { decodeEntities } from "../../../lib/decodeEntities";
 import { memo } from "../../../lib/memoCache";
+import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { extractThemes } from "../../../lib/todayBrief";
 
 // 화면을 요청 때마다 만듭니다(계산이 가벼움 — 파일에 있는 목록 + 메모리에 보관한 숫자).
@@ -153,8 +154,12 @@ export async function generateMetadata({ params }) {
   const kw = themeKeyword(theme);
   const members = themeMembers(theme);
   const n = members.length;
-  const title = `${kw} 관련주·테마주 ${n}종목 정리 — 대장주·등락률·속보 | 뉴스매매`;
-  const description = `${kw} 관련주는 ${leadNames(members, 5)}${n > 5 ? " 등" : ""} ${n}개 종목입니다. ${kw} 테마주의 종목별 1주일·1개월 등락률과 최근 관련 속보를 한 화면에 정리했습니다.`;
+  const title = SHOW_PRICES
+    ? `${kw} 관련주·테마주 ${n}종목 정리 — 대장주·등락률·속보 | 뉴스매매`
+    : `${kw} 관련주·테마주 ${n}종목 정리 — 종목 목록과 최근 속보 | 뉴스매매`;
+  const description = `${kw} 관련주는 ${leadNames(members, 5)}${n > 5 ? " 등" : ""} ${n}개 종목입니다. ${kw} 테마주의 ${
+    SHOW_PRICES ? "종목별 1주일·1개월 등락률과 최근 관련 속보" : "전체 종목 목록과 최근 관련 속보"
+  }를 한 화면에 정리했습니다.`;
   return {
     title,
     description,
@@ -169,7 +174,8 @@ export default async function ThemeDetailPage({ params }) {
   if (!theme) notFound();
   if (redirectTo) permanentRedirect(encodeURI(redirectTo)); // 한글 주소는 %로 바꿔서 보내야 오류가 안 남
 
-  const [tm, feed] = await Promise.all([getMomentum(), getFeed()]);
+  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js)에는 등락률을 받지 않습니다 — 종목 목록과 속보만으로 페이지를 만듭니다.
+  const [tm, feed] = await Promise.all([SHOW_PRICES ? getMomentum() : null, getFeed()]);
   const v = buildView(theme, tm);
   const { kw, members, table } = v;
   const n = members.length;
@@ -192,7 +198,7 @@ export default async function ThemeDetailPage({ params }) {
     `대장주는 정해진 기준이 있는 말이 아니라, 테마가 움직일 때 가장 먼저 가장 크게 오르는 종목을 가리킵니다.` +
     (v.topM.length
       ? ` ${v.baseDay ? `${v.baseDay} 종가 기준 ` : ""}최근 1개월 동안 ${kw} 테마에서 가장 많이 오른 종목은 ${namesWithPct(v.topM, "m")}입니다.`
-      : ` ${kw} 테마에서는 ${leadNames(members, 3)} 등이 먼저 꼽힙니다.`) +
+      : ` ${kw} 테마에는 ${leadNames(members, 3)} 등이 속해 있고, 어느 종목이 대장주인지는 그때그때 주가 움직임으로 확인해야 합니다.`) +
     ` 대장주는 재료와 시기에 따라 바뀝니다.`;
   const answerTrend =
     v.avgW !== null || v.avgM !== null
@@ -202,11 +208,17 @@ export default async function ThemeDetailPage({ params }) {
         (v.rankW ? ` 1주일 등락률은 전체 ${v.rankW.total}개 테마 중 ${v.rankW.rank}위입니다.` : "") +
         (v.topW.length ? ` 1주일 동안 가장 많이 오른 종목은 ${namesWithPct(v.topW, "w")}입니다.` : "")
       : `지금은 등락률 자료를 불러오지 못했습니다. 잠시 뒤 다시 열면 1주일·1개월 등락률이 함께 보입니다.`;
+  // [2026-12-07] 시세를 끈 동안에는 "얼마나 움직였나" 대신 "최근 어떤 속보가 있었나"를 답합니다.
+  const answerNews = news.length
+    ? `최근 ${kw} 테마로 들어온 속보는 ${news.length}건입니다. 가장 최근 속보는 "${decodeEntities(news[0].title)}"입니다. 종목별 현재가와 등락률은 증권사 앱이나 네이버 증권에서 확인할 수 있습니다.`
+    : `최근 ${kw} 테마로 들어온 속보는 없습니다. 새 속보가 들어오면 이 페이지와 홈의 실시간 속보에 함께 표시됩니다.`;
 
   const faq = [
     { q: `${kw} 관련주에는 어떤 종목이 있나요?`, a: answerList },
     { q: `${kw} 대장주는 어떤 종목인가요?`, a: answerLeader },
-    { q: `${kw} 테마주는 최근 얼마나 움직였나요?`, a: answerTrend },
+    SHOW_PRICES
+      ? { q: `${kw} 테마주는 최근 얼마나 움직였나요?`, a: answerTrend }
+      : { q: `${kw} 테마에 최근 어떤 뉴스가 있었나요?`, a: answerNews },
   ];
 
   const pageUrl = `${SITE_URL}${themePath(theme)}`;
@@ -301,8 +313,8 @@ export default async function ThemeDetailPage({ params }) {
               <thead>
                 <tr>
                   <th>종목</th>
-                  <th style={numHead}>1주일</th>
-                  <th style={numHead}>1개월</th>
+                  {SHOW_PRICES && <th style={numHead}>1주일</th>}
+                  {SHOW_PRICES && <th style={numHead}>1개월</th>}
                 </tr>
               </thead>
               <tbody>
@@ -317,8 +329,8 @@ export default async function ThemeDetailPage({ params }) {
                         <span className="mono">{s.code}</span> · {s.market}
                       </div>
                     </td>
-                    <td className={`mono ${dirClass(s.w)}`} style={numCell}>{pct(s.w)}</td>
-                    <td className={`mono ${dirClass(s.m)}`} style={numCell}>{pct(s.m)}</td>
+                    {SHOW_PRICES && <td className={`mono ${dirClass(s.w)}`} style={numCell}>{pct(s.w)}</td>}
+                    {SHOW_PRICES && <td className={`mono ${dirClass(s.m)}`} style={numCell}>{pct(s.m)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -328,7 +340,7 @@ export default async function ThemeDetailPage({ params }) {
             {v.hasNumbers
               ? `등락률은 ${v.baseDay ? `${v.baseDay} 종가까지의 ` : ""}1주일·1개월 누적 수치이며, 1주일 등락률이 높은 순서로 정렬했습니다. `
               : ""}
-            종목 이름을 누르면 차트와 그 종목의 최근 속보를 볼 수 있습니다.
+            {SHOW_PRICES ? "종목 이름을 누르면 차트와 그 종목의 최근 속보를 볼 수 있습니다." : "종목 이름을 누르면 그 종목의 최근 속보와 공시를 볼 수 있습니다."}
           </p>
         </section>
 
@@ -386,7 +398,7 @@ export default async function ThemeDetailPage({ params }) {
 
         <p className="stock-disclaimer">
           어떤 종목이 테마에 들어 있다는 것은 그 재료와 사업적으로 연결될 여지가 있다는 뜻이며, 실적에 반영된다는 보장이 아닙니다.
-          이 페이지는 테마 구성과 과거 등락률을 정리한 참고 자료이고 특정 종목의 매수·매도를 권하지 않습니다.{" "}
+          이 페이지는 테마 구성{SHOW_PRICES ? "과 과거 등락률" : "과 관련 속보"}을 정리한 참고 자료이고 특정 종목의 매수·매도를 권하지 않습니다.{" "}
           <Link href={`/themes?theme=${encodeURIComponent(theme)}`}>전체 테마 화면에서 보기</Link>
         </p>
       </main>

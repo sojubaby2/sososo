@@ -10,6 +10,8 @@ import BriefingView from "../../components/BriefingView";
 import { getRedis } from "../../lib/redis";
 import { getPremarket, getPremarketDates } from "../../lib/premarket";
 import { koreanDate } from "../../lib/marketDay";
+import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,9 @@ export const metadata = {
 };
 
 export default async function BriefingIndexPage() {
+  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 이 화면은 쉽니다 — 가격 자료로만 만들어지는 화면이라 홈으로 보냄.
+  //   SHOW_PRICES를 true로 되돌리면 그대로 다시 열립니다.
+  if (!SHOW_PRICES) redirect("/");
   const redis = getRedis();
   let dates = [];
   try {
