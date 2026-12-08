@@ -19,12 +19,14 @@ import { getRedis } from "./redis";
 import { memo } from "./memoCache";
 import { dartGet } from "./disclosures";
 import { unzip } from "./dartDoc";
+import { dartHealthy, takeBudget } from "./dartGuard"; // [2026-12-08] DART 아껴 부르기
 
 const DART = "https://opendart.fss.or.kr/api";
 const MAP_KEY = "dart:corpmap:v1";
 const infoKey = (code) => `company:v1:${code}`;
 const KEEP_SEC = 30 * 86400;
 const NONE_SEC = 3 * 86400;
+const WAIT_SEC = 6 * 3600; // [2026-12-08] 못 받았을 때 이 시간 동안은 같은 종목을 다시 묻지 않음
 
 const num = (v) => {
   const s = String(v ?? "").replace(/,/g, "").trim();
@@ -141,10 +143,19 @@ export async function fetchCompanyInfo(code) {
 }
 
 // Vercel 쪽 창구(app/api/company)가 부름: 받아서 저장까지
+// [2026-12-08] 못 받았을 때도 "잠시 쉬는 중"을 적어 둡니다. 예전에는 아무것도 안 적어서,
+//   종목 화면이 다시 그려질 때마다(검색 로봇이 수천 개 종목 화면을 돌 때마다) DART를 다시 두드렸습니다.
 export async function refreshCompanyInfo(code) {
   const redis = getRedis();
+  const waitMark = async () => {
+    if (redis) await redis.set(infoKey(code), { wait: true }, { ex: WAIT_SEC }).catch(() => {});
+    return null;
+  };
+  if (!(await dartHealthy())) return waitMark(); // DART가 막혀 있으면 부르지 않음
+  if (!(await takeBudget(3))) return waitMark(); // 이번 시간 몫을 다 썼으면 다음에
   const info = await fetchCompanyInfo(code).catch(() => null);
-  if (info && redis) await redis.set(infoKey(code), info, { ex: info.none ? NONE_SEC : KEEP_SEC }).catch(() => {});
+  if (!info) return waitMark();
+  if (redis) await redis.set(infoKey(code), info, { ex: info.none ? NONE_SEC : KEEP_SEC }).catch(() => {});
   return info;
 }
 
@@ -154,7 +165,7 @@ export async function getCompanyInfo(code) {
   if (redis) {
     const raw = await redis.get(infoKey(code)).catch(() => null);
     const saved = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (saved) return saved.none ? null : saved;
+    if (saved) return saved.none || saved.wait ? null : saved;
   }
   if (process.env.VERCEL) {
     const info = await refreshCompanyInfo(code);

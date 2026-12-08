@@ -13,7 +13,7 @@
 //   · 금액(얼마어치)은 넣지 않았습니다 — 금액을 내려면 주가가 필요한데, 시세는 쓰지 않기로 했기 때문입니다.
 //   · 처음 보고하는 사람(새로 임원이 된 사람이 원래 갖고 있던 주식을 신고)은 "새로 신고"로 따로 표시하고 순위에서 뺍니다.
 //
-// 호출 수: 목록 몇 번 + 새로 나온 공시가 있는 회사만 한 번씩. 한 번에 회사 160곳·28초까지만 하고 나머지는 다음 시간에 이어서.
+// 호출 수: 목록 몇 번 + 새로 나온 공시가 있는 회사만 한 번씩. 한 번에 회사 40곳까지만(2026-12-08에 160 → 40) 하고 나머지는 다음 시간에 이어서.
 //   이미 읽은 공시는 다시 읽지 않습니다(저장본에 표시). 하루 수백 번 수준 — 한도(2만 건)에 한참 못 미칩니다.
 //
 // 저장: 실적 캘린더(lib/earnings.js)와 같은 방식.
@@ -23,11 +23,12 @@
 import { getRedis } from "./redis";
 import { memo } from "./memoCache";
 import { dartGet, fetchList, mapLimit, kstTodayIso } from "./disclosures";
+import { dartHealthy, takeBudget, pause } from "./dartGuard"; // [2026-12-08] DART 아껴 부르기
 
 const LAST_GOOD_KEY = "insider:last-good:v1";
 const LIST_DAYS = 7; // 목록을 받을 기간
 const KEEP_DAYS = 14; // 화면·저장본에 남길 기간
-const MAX_CORPS_PER_RUN = 160;
+const MAX_CORPS_PER_RUN = 40; // [2026-12-08] 160 → 40 (DART 과다 접속 차단을 겪은 뒤 크게 줄임)
 const BUDGET_MS = 28000;
 const MAX_TRIES = 4; // 세부 숫자가 아직 안 올라온 공시를 몇 번까지 다시 찾아볼지
 const GUARD_MS = 20 * 60 * 1000;
@@ -75,6 +76,9 @@ export function rowFrom(e, it) {
 }
 
 async function collect(last) {
+  // [2026-12-08] 공시 일정 수집이 최근에 성공했을 때만(=DART가 멀쩡할 때만) 움직이고, 이번 시간 몫 안에서만 부름
+  if (!(await dartHealthy())) return null;
+  if (!(await takeBudget(MAX_CORPS_PER_RUN + 30))) return null;
   const today = kstTodayIso();
   const list = await fetchList("D", addDays(today, -LIST_DAYS), today, { pblntf_detail_ty: "D002" }, 30);
   if (!list.length) return null;
@@ -94,10 +98,15 @@ async function collect(last) {
   const corps = [...pendingByCorp.entries()].slice(0, MAX_CORPS_PER_RUN);
   const t0 = Date.now();
   const have = new Set(rows.map((r) => `${r.rceptNo}:${r.who}`));
-  await mapLimit(corps, 4, async ([corpCode, items]) => {
+  let fails = 0;
+  await mapLimit(corps, 2, async ([corpCode, items]) => {
     if (Date.now() - t0 > BUDGET_MS) return;
+    if (fails >= 3) return; // 연달아 못 받으면 DART가 막힌 것 — 더 두드리지 않고 이번 차례는 그만
+    await pause(200);
     const j = await dartGet("elestock.json", { corp_code: corpCode }, 0);
+    if (j) fails = 0;
     if (!j) {
+      fails++;
       // 못 받음(시간 초과 등) → 다음에 다시. 단, 신고 내역이 아주 긴 큰 회사는 매번 시간 초과가 나므로 몇 번 해 보고 그만둠.
       for (const it of items) {
         const tries = (typeof done[it.rceptNo] === "number" && done[it.rceptNo] < 0 ? -done[it.rceptNo] : 0) + 1;

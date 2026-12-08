@@ -17,7 +17,8 @@ export async function GET(request) {
   if (redis) {
     const raw = await redis.get(`company:v1:${code}`).catch(() => null);
     const saved = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (saved) return Response.json(saved, { headers: { "Cache-Control": "no-store" } });
+    // 받아 둔 것(또는 "없음"·"잠시 쉬는 중" 표시)이 있으면 DART를 부르지 않고 그대로 답함
+    if (saved) return Response.json(saved, { status: saved.wait ? 503 : 200, headers: { "Cache-Control": "no-store" } });
   }
   const info = await refreshCompanyInfo(code);
   if (!info) return Response.json({ error: "지금 DART에서 받아오지 못했습니다." }, { status: 503, headers: { "Cache-Control": "no-store" } });

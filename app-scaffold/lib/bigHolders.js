@@ -8,16 +8,17 @@
 //   ② 회사별 "대량보유 상황보고"(majorstock) — 보고자·보유 주식 수와 비율·늘거나 준 양·보고 사유
 //
 // 방식은 내부자 매매(lib/insider.js)와 똑같습니다: 방문자는 저장본을 바로 받고, 새로 받는 일은 매시 15분 예약 실행이 뒤에서.
-//   한 번에 회사 120곳·25초까지만 하고 나머지는 다음 시간에 이어서. 이미 읽은 공시는 다시 읽지 않습니다.
+//   한 번에 회사 40곳까지만(2026-12-08에 120 → 40) 하고 나머지는 다음 시간에 이어서. 이미 읽은 공시는 다시 읽지 않습니다.
 
 import { getRedis } from "./redis";
 import { memo } from "./memoCache";
 import { dartGet, fetchList, mapLimit, kstTodayIso } from "./disclosures";
+import { dartHealthy, takeBudget, pause } from "./dartGuard"; // [2026-12-08] DART 아껴 부르기
 
 const LAST_GOOD_KEY = "bigholders:last-good:v1";
 const LIST_DAYS = 7;
 const KEEP_DAYS = 14;
-const MAX_CORPS_PER_RUN = 120;
+const MAX_CORPS_PER_RUN = 40; // [2026-12-08] 120 → 40 (DART 과다 접속 차단을 겪은 뒤 크게 줄임)
 const BUDGET_MS = 25000;
 const MAX_TRIES = 4;
 const GUARD_MS = 20 * 60 * 1000;
@@ -61,6 +62,9 @@ export function holderRowFrom(e, it) {
 }
 
 async function collect(last) {
+  // [2026-12-08] 공시 일정 수집이 최근에 성공했을 때만(=DART가 멀쩡할 때만) 움직이고, 이번 시간 몫 안에서만 부름
+  if (!(await dartHealthy())) return null;
+  if (!(await takeBudget(MAX_CORPS_PER_RUN + 30))) return null;
   const today = kstTodayIso();
   const list = await fetchList("D", addDays(today, -LIST_DAYS), today, { pblntf_detail_ty: "D001" }, 20);
   if (!list.length) return null;
@@ -81,10 +85,15 @@ async function collect(last) {
   const corps = [...pending.entries()].slice(0, MAX_CORPS_PER_RUN);
   const t0 = Date.now();
   const have = new Set(rows.map((r) => `${r.rceptNo}:${r.who}`));
-  await mapLimit(corps, 4, async ([corpCode, items]) => {
+  let fails = 0;
+  await mapLimit(corps, 2, async ([corpCode, items]) => {
     if (Date.now() - t0 > BUDGET_MS) return;
+    if (fails >= 3) return; // 연달아 못 받으면 DART가 막힌 것 — 더 두드리지 않고 이번 차례는 그만
+    await pause(200);
     const j = await dartGet("majorstock.json", { corp_code: corpCode }, 0);
+    if (j) fails = 0;
     if (!j) {
+      fails++;
       for (const it of items) bump(it.rceptNo);
       return;
     }

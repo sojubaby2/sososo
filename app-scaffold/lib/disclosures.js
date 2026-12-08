@@ -23,6 +23,7 @@ import { unstable_cache } from "next/cache";
 import { parseDates } from "./ipo";
 import { getRedis } from "./redis";
 import { summarizeFiling, summaryKind } from "./dartDoc";
+import { markDart, dartHealthy, takeBudget, pause } from "./dartGuard"; // [2026-12-08] DART 아껴 부르기
 
 const DART = "https://opendart.fss.or.kr/api";
 const TIMEOUT_MS = 8000;
@@ -236,11 +237,11 @@ function filingDeadlines(fromIso, toIso) {
 // ── [2026-12-07 추가] 실적·수주 공시 한 줄 요약 ──
 //   재성님: "1,2,3번 먼저" 중 2번. 공시 문서 원본에서 계약금액·매출 대비 비율·매출·영업이익을 꺼내 붙입니다(lib/dartDoc.js).
 //   · 한 공시는 한 번만 읽습니다 — 읽은 결과를 Redis 한 칸(SUM_KEY)에 모아 두고 10일 뒤 지웁니다.
-//   · 한 번 모을 때 새로 읽는 문서는 최대 30건, 20초까지만(공시 일정이 늦어지지 않게). 남은 것은 다음 번(30분 뒤)에 이어서.
+//   · 한 번 모을 때 새로 읽는 문서는 최대 12건(2026-12-08에 30 → 12), 20초까지만(공시 일정이 늦어지지 않게). 남은 것은 다음 번(30분 뒤)에 이어서.
 //   · 못 읽은 공시는 요약 없이 지금처럼 제목만 나옵니다.
 const SUM_KEY = "disclosures:summaries:v1";
 const SUM_DAYS = 4; // 최근 며칠 치 공시를 요약할지
-const SUM_PER_RUN = 30;
+const SUM_PER_RUN = 12; // [2026-12-08] 30 → 12 (DART 과다 접속 차단을 겪은 뒤 줄임)
 const SUM_BUDGET_MS = 20000;
 
 async function attachSummaries(recent, today) {
@@ -257,10 +258,12 @@ async function attachSummaries(recent, today) {
   const from = addDays(today, -SUM_DAYS);
   const todo = recent.filter((r) => r.date >= from && summaryKind(r.title) && !(r.rceptNo in store)).slice(0, SUM_PER_RUN);
   let changed = false;
-  if (todo.length && process.env.DART_API_KEY) {
+  // [2026-12-08] 한 번에 2건씩, 사이사이 쉬어 가며. 이번 시간 몫(lib/dartGuard.js)이 남아 있을 때만.
+  if (todo.length && process.env.DART_API_KEY && (await takeBudget(todo.length))) {
     const t0 = Date.now();
-    await mapLimit(todo, CONCURRENCY, async (r) => {
+    await mapLimit(todo, 2, async (r) => {
       if (Date.now() - t0 > SUM_BUDGET_MS) return;
+      await pause(250);
       const sum = await summarizeFiling(r.rceptNo, r.title).catch(() => undefined);
       if (sum === undefined) return; // 못 받음 → 다음에 다시
       store[r.rceptNo] = sum || 0; // 0 = 읽었지만 숫자를 못 찾음(다시 읽지 않음)
@@ -293,7 +296,11 @@ async function collect() {
     fetchList("B", scheduleFrom, today, { pblntf_detail_ty: "B001" }, MAX_PAGES_B),
     fetchList("I", recentFrom, today, {}, MAX_PAGES_I),
   ]);
-  if (!bList.length && !iList.length) return null;
+  if (!bList.length && !iList.length) {
+    await markDart(false); // [2026-12-08] DART가 답을 안 함 → 무거운 일들(내부자·큰손·요약·회사 정보)을 쉬게 함
+    return null;
+  }
+  await markDart(true);
 
   // 1) 최근 주요 공시
   const seen = new Set();
