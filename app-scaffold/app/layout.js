@@ -11,6 +11,8 @@ import StockChartModal from "../components/StockChartModal";
 import NoDrag from "../components/NoDrag";
 // [2026-10-27 추가] 휴대폰 전용 맨 아래 탭 줄(속보·시장·관심·일정·전체). PC에서는 안 보임.
 import MobileTabBar from "../components/MobileTabBar";
+// [2026-12-08] 홈 화면에 앱으로 설치 — 작은 도우미(public/sw.js) 등록
+import { AppHelper } from "../components/AppInstall";
 // [2026-10-28 추가] 구글 앵커 광고가 뜨면 탭 줄·머리띠를 비켜 줌
 import AnchorAdSpacer from "../components/AnchorAdSpacer";
 import VignetteGuard from "../components/VignetteGuard";
@@ -69,6 +71,8 @@ export const metadata = {
   description: DESCRIPTION,
   keywords: ["주식 뉴스", "주식뉴스", "실시간 주식 뉴스", "주식 속보", "주식속보", "주식 속보 사이트", "실시간 주식 속보", "관련주", "테마주", "장전 브리핑", "장 마감 브리핑", "뉴스매매"],
   manifest: "/manifest.json",
+  // [2026-12-08 추가] 아이폰에서 홈 화면에 추가했을 때 주소창 없이 앱처럼 열리게
+  appleWebApp: { capable: true, title: "뉴스매매", statusBarStyle: "default" },
   // [2026-11-19 변경] 아이콘 새로 만듦(검은 바탕 + 흰 "뉴" + 빨간 실시간 점) — 재성님: "아이콘 같은 거 좀 만들고".
   //   네이버 검색 결과 왼쪽의 작은 그림은 favicon.ico를 가져다 쓰므로 그 파일도 새로 넣었습니다(public/favicon.ico).
   icons: {
@@ -183,6 +187,8 @@ export default function RootLayout({ children }) {
         </Suspense>
         {/* [2026-10-27] 휴대폰 전용 맨 아래 탭 줄 (components/MobileTabBar.js) */}
         <MobileTabBar />
+        {/* [2026-12-08] 홈 화면 설치·휴대폰 알림용 도우미 등록(화면에는 안 보임) */}
+        <AppHelper />
         {/* [2026-10-28] 앵커 광고와 겹치지 않게 (components/AnchorAdSpacer.js) */}
         <AnchorAdSpacer />
         {/* [2026-10-28] 전면 광고는 "테마별 종목정리" 메뉴에서만 (components/VignetteGuard.js) */}

@@ -40,6 +40,8 @@ import {
   X,
 } from "lucide-react";
 import { MENU, FOOTER_LINKS, isMenuActive } from "../lib/siteMenu";
+// [2026-12-08] "전체" 메뉴 맨 위의 앱 설치 단추
+import { InstallRow } from "./AppInstall";
 import {
   HOME_TAB_STATE,
   FEED_NEW_EVENT,
@@ -151,6 +153,8 @@ export default function MobileTabBar() {
               <X size={18} />
             </button>
           </div>
+          {/* [2026-12-08] 홈 화면에 앱으로 설치(이미 앱으로 열었으면 안 보임) */}
+          <InstallRow />
           <div className="m-menu-grid">
             {MENU.map((m) => {
               const Icon = ICONS[m.icon] || LayoutGrid;

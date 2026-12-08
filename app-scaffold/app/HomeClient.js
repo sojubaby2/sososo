@@ -51,6 +51,7 @@ import { loadThemeMomentum } from "../lib/themeMomentumClient";
 //   SHOW_PRICES가 false인 동안 이 화면은 가격 자료를 받지 않고, 빈자리를 components/NoPricePanels.js의 칸으로 채웁니다.
 import { SHOW_PRICES } from "../lib/priceMode";
 import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel } from "../components/NoPricePanels";
+import { showNote } from "../lib/appInstall"; // [2026-12-08] 화면 알림(휴대폰 포함)
 // [2026-10-27 추가] 휴대폰 전용 홈 탭(속보·시장·관심) — lib/mobileTab.js 설명 참고
 import {
   HOME_TAB_REQUEST,
@@ -908,7 +909,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
 
   function toggleNotify() {
     if (typeof Notification === "undefined") {
-      alert("이 브라우저는 데스크톱 알림 기능을 지원하지 않아요.");
+      alert("이 브라우저는 화면 알림 기능을 지원하지 않아요.");
       return;
     }
     if (notifyEnabled) {
@@ -923,7 +924,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
       notifyEnabledRef.current = true;
       localStorage.setItem("browserNotifyEnabled", "1");
       // 켜지자마자 확인용 알림 한 번 — "정말 뜨는구나"를 바로 확인시켜줌.
-      new Notification("데스크톱 알림이 켜졌어요", {
+      // [2026-12-08] 휴대폰 크롬은 new Notification 이 막혀 있어 도우미(public/sw.js)를 거쳐 띄움 — lib/appInstall.js
+      showNote("화면 알림이 켜졌어요", {
         body: "새 소식이 올라오면 이렇게 화면 알림으로 알려드릴게요.",
         icon: "/icon-192.png",
       });
@@ -962,15 +964,12 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
         if (notifyEnabledRef.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
           const notifTitle = freshIds.length > 1 ? `새 소식 ${freshIds.length}건 도착` : latest?.title || "새 소식 도착";
           const notifBody = freshIds.length > 1 ? latest?.title || "" : latest?.summary || "";
-          const n = new Notification(notifTitle, {
+          // [2026-12-08] PC는 예전과 같고, 휴대폰은 도우미를 거쳐 띄움(lib/appInstall.js의 showNote)
+          showNote(notifTitle, {
             body: notifBody,
             icon: "/icon-192.png",
             tag: "newsmeme-feed",
           });
-          n.onclick = () => {
-            window.focus();
-            n.close();
-          };
         }
       }
     }
@@ -1585,11 +1584,11 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                     type="button"
                     className={`sound-toggle ${notifyEnabled ? "on" : ""}`}
                     onClick={toggleNotify}
-                    aria-label={`데스크톱 알림 ${notifyEnabled ? "켜짐" : "꺼짐"}`}
-                    title={`데스크톱 알림 ${notifyEnabled ? "켜짐" : "꺼짐"}`}
+                    aria-label={`화면 알림 ${notifyEnabled ? "켜짐" : "꺼짐"}`}
+                    title={`화면 알림 ${notifyEnabled ? "켜짐" : "꺼짐"}`}
                   >
                     {notifyEnabled ? <Bell size={14} /> : <BellOff size={14} />}
-                    <span className="toggle-label">데스크톱 알림 {notifyEnabled ? "켜짐" : "꺼짐"}</span>
+                    <span className="toggle-label">화면 알림 {notifyEnabled ? "켜짐" : "꺼짐"}</span>
                   </button>
                   {filter && (
                     <button type="button" className="clear-filter" onClick={() => setFilter(null)}>

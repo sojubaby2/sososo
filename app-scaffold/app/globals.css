@@ -4314,3 +4314,17 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 
 /* [2026-12-07 저녁] 왼쪽 칸: 내용이 없는 칸(예: 내부자 매수 종목이 0건인 날)은 빈 틈이 생기지 않게 숨김 */
 .home-left > .desk-only:empty { display: none; }
+
+/* [2026-12-08] 휴대폰 "전체" 메뉴 맨 위 — 홈 화면에 앱으로 설치 */
+.m-install { margin: 0 0 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.m-install-btn { width: 100%; display: flex; align-items: center; gap: 11px; padding: 11px 12px; font: inherit; text-align: left; color: var(--ink); background: transparent; border: 0; cursor: pointer; }
+.m-install-ico img { display: block; border-radius: 8px; }
+.m-install-text { flex: 1; min-width: 0; }
+.m-install-text b { display: block; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+.m-install-text small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--ink-soft); }
+.m-install-go { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--amber-tint-ink); background: var(--amber-tint); }
+.m-install-how { padding: 2px 14px 12px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+.m-install-how ol { margin: 10px 0 0; padding-left: 20px; }
+.m-install-how li + li { margin-top: 5px; }
+.m-install-how p { margin: 10px 0 0; }
+.m-install-how svg { vertical-align: -2px; }
