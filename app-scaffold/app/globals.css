@@ -4372,3 +4372,90 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 .np-brief-points { font-size: 12.5px; color: var(--ink-muted); line-height: 1.5; }
 .np-brief-more { font-size: 12.5px; font-weight: 600; color: var(--amber); }
 .np-brief-link:hover .np-brief-title { text-decoration: underline; }
+
+/* [2026-12-09] 브리핑의 공포지수 칸 — 재성님: "브리핑에 항상 공포지수 넣을 수 있어?" */
+.bf-fear { margin: 14px 0 6px; padding: 16px 18px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.bf-fear-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.bf-fear-name { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.bf-fear-num { font-size: 26px; font-weight: 700; line-height: 1; color: var(--ink); }
+.bf-fear-zone { padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #fff; background: #8a8f98; }
+.bf-fear.calm .bf-fear-zone { background: #2f8f5b; }
+.bf-fear.normal .bf-fear-zone { background: #6f7f2f; }
+.bf-fear.alert .bf-fear-zone { background: #c2610a; }
+.bf-fear.fear .bf-fear-zone { background: #c0392b; }
+.bf-fear-diff { font-size: 12.5px; color: var(--ink-soft); }
+.bf-fear-bar { position: relative; height: 8px; margin: 14px 0 5px; border-radius: 999px; background: linear-gradient(90deg, #2f8f5b 0%, #2f8f5b 37.5%, #b9a227 37.5%, #b9a227 50%, #d9822b 50%, #d9822b 75%, #c0392b 75%, #c0392b 100%); }
+.bf-fear-bar i { position: absolute; top: -5px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+.bf-fear-scale { display: grid; grid-template-columns: 37.5% 12.5% 25% 25%; font-size: 11px; color: var(--ink-soft); }
+.bf-fear-scale span { text-align: center; }
+.legal-page .bf-fear-note { margin: 10px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink); word-break: keep-all; }
+.legal-page .bf-fear-src { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); }
+.legal-page .bf-fear-src a { color: var(--ink-soft); }
+
+/* [2026-12-09] 장전 브리핑 "오늘 주목할 테마" · "어제 꼽은 테마는 어땠나" */
+.bf-themes { margin-top: 30px; }
+.legal-page .bf-themes > h2, .legal-page .bf-review > h2 { margin: 0 0 12px; font-size: 19px; }
+.legal-page .bf-themes ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.legal-page .bf-themes li { margin: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.bf-theme-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.bf-theme-no { flex-shrink: 0; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; font-size: 13px; font-weight: 700; color: var(--amber-tint-ink); background: var(--amber-tint); }
+.legal-page .bf-theme-name { font-size: 17px; font-weight: 700; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+.bf-theme-name small { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--amber); }
+.bf-themes dl { margin: 0; display: grid; grid-template-columns: 78px 1fr; gap: 7px 12px; }
+.bf-themes dt { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); padding-top: 2px; }
+.bf-themes dt.warn { color: var(--amber); }
+.bf-themes dd { margin: 0; font-size: 14.5px; line-height: 1.7; color: var(--ink); word-break: keep-all; }
+.legal-page .bf-themes-note { margin: 12px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); }
+.bf-review { margin-top: 26px; padding: 14px 18px; border-left: 3px solid var(--border); }
+.legal-page .bf-review p { margin: 0; font-size: 14.5px; line-height: 1.75; }
+@media (max-width: 760px) { .bf-themes dl { grid-template-columns: 1fr; gap: 2px; } .bf-themes dd { margin-bottom: 8px; } }
+
+/* [2026-12-09] 브리핑 본문 그림: 숫자 타일 · 좌우 막대 · 표 — 재성님: "너무 글씨만 있어 표라던가 차트라던가" */
+.bf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+.bf-stat { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
+.bf-stat-label { display: block; font-size: 12.5px; color: var(--ink-soft); }
+.bf-stat-value { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+.bf-stat-change { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.bf-stat.up .bf-stat-change { color: var(--up); }
+.bf-stat.down .bf-stat-change { color: var(--down); }
+.bf-bars, .bf-table { margin: 18px 0 22px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.bf-bars figcaption, .bf-table figcaption { margin-bottom: 12px; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.bf-bar-row { display: grid; grid-template-columns: 118px 1fr 78px; gap: 10px; align-items: center; padding: 4px 0; }
+.bf-bar-label { font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bf-bar-track { display: grid; grid-template-columns: 1fr 1fr; height: 16px; background: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--border) calc(50% - 0.5px), var(--border) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
+.bf-bar-half { display: flex; align-items: center; height: 100%; }
+.bf-bar-half.left { justify-content: flex-end; }
+.bf-bar-half i { display: block; height: 12px; min-width: 2px; }
+.bf-bar-half i.up { background: var(--up); border-radius: 0 3px 3px 0; }
+.bf-bar-half i.down { background: var(--down); border-radius: 3px 0 0 3px; }
+.bf-bar-value { text-align: right; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.bf-bar-value.up { color: var(--up); }
+.bf-bar-value.down { color: var(--down); }
+.legal-page .bf-fig-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
+.bf-table { padding: 14px 6px 6px; }
+.bf-table figcaption { padding: 0 12px; }
+.bf-table-wrap { overflow-x: auto; }
+.bf-table table { width: 100%; border-collapse: collapse; }
+.bf-table th { padding: 8px 12px; text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-soft); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.bf-table td { padding: 10px 12px; font-size: 14px; line-height: 1.55; color: var(--ink); border-bottom: 1px solid var(--border); vertical-align: top; word-break: keep-all; }
+.bf-table tr:last-child td { border-bottom: 0; }
+.bf-table td:first-child { white-space: nowrap; font-weight: 600; color: var(--ink-muted); font-size: 13px; }
+.bf-table td:nth-child(2) { font-weight: 600; }
+@media (max-width: 760px) {
+  .bf-stats { grid-template-columns: 1fr 1fr; }
+  .bf-stat-value { font-size: 19px; }
+  .bf-bar-row { grid-template-columns: 92px 1fr 66px; gap: 8px; }
+  .bf-bar-label { font-size: 12.5px; }
+  .bf-table td:first-child { white-space: normal; }
+  .bf-table table { min-width: 460px; }
+}
+
+/* [2026-12-09] 브리핑 의견 칸 — 재성님: "종합적 내용을 판단 후 너의 의견도 넣어서" */
+.bf-view { margin: 32px 0 0; padding: 20px 22px 18px; border-radius: 14px; background: var(--amber-tint); }
+.legal-page .bf-view-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; color: var(--amber-tint-ink); }
+.legal-page .bf-view h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.45; color: var(--ink); word-break: keep-all; }
+.legal-page .bf-view p, .legal-page .bf-view li { font-size: 15.5px; line-height: 1.8; color: var(--ink); word-break: keep-all; }
+.legal-page .bf-view-sub { margin: 16px 0 6px; font-size: 13.5px; font-weight: 700; }
+.legal-page .bf-view ul { margin: 0 0 4px; }
+.legal-page .bf-view li { margin-bottom: 4px; }
+.legal-page .bf-view-note { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid color-mix(in oklab, var(--amber-tint-ink) 22%, transparent); font-size: 12.5px; line-height: 1.6; color: var(--amber-tint-ink); }
