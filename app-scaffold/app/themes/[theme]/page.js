@@ -185,6 +185,17 @@ export default async function ThemeDetailPage({ params }) {
   const news = feed.filter((it) => extractThemes(it).includes(theme)).slice(0, NEWS_MAX);
 
   const group = groupOfTheme(theme);
+  // [2026-12-09] 같이 보면 좋은 테마: 이 테마 종목과 2개 이상 겹치는 다른 테마(겹치는 수 많은 순, 최대 8개)
+  const myCodes = new Set(members.map((m) => m.code));
+  const related = allThemes()
+    .filter((t) => t !== theme)
+    .map((t) => {
+      const hit = themeMembers(t).filter((m) => myCodes.has(m.code));
+      return { theme: t, n: hit.length, names: hit.map((m) => m.name) };
+    })
+    .filter((r) => r.n >= 2)
+    .sort((a, b) => b.n - a.n || a.theme.localeCompare(b.theme, "ko"))
+    .slice(0, 8);
   const siblings = allThemes()
     .filter((t) => t !== theme && groupOfTheme(t) === group)
     .sort((a, b) => Number(b.includes(kw)) - Number(a.includes(kw)))
@@ -381,6 +392,27 @@ export default async function ThemeDetailPage({ params }) {
             </div>
           ))}
         </section>
+
+        {/* [2026-12-09 추가] 같이 보면 좋은 테마 — 재성님: "6G랑 광통신도 연결되지 않나?"
+            같은 종목이 2개 이상 겹치는 테마를 겹치는 수가 많은 순으로 자동으로 뽑습니다(분야가 달라도 나옴).
+            예) 6G → 통신장비, 광통신, 스타링크(저궤도 위성) */}
+        {related.length > 0 && (
+          <section className="panel stock-section">
+            <h2 className="stock-h2">{kw} 테마와 같이 보면 좋은 테마</h2>
+            <p className="stock-text muted" style={{ marginTop: -4, marginBottom: 10, fontSize: 13 }}>
+              같은 종목이 여러 개 겹치는 테마입니다. 한쪽에 뉴스가 나오면 함께 움직이는 경우가 많습니다.
+            </p>
+            <div className="chip-row" style={{ marginBottom: 0 }}>
+              {related.map((r) => (
+                <Link key={r.theme} prefetch={false} className="chip" href={themePath(r.theme)} title={`겹치는 종목: ${r.names.join(", ")}`}>
+                  <span className="dot theme" />
+                  {r.theme}
+                  <span className="mono" style={{ marginLeft: 6, opacity: 0.6, fontSize: 12 }}>겹침 {r.n}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         {siblings.length > 0 && (
           <section className="panel stock-section">

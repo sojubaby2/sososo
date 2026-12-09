@@ -1974,6 +1974,96 @@
     "market": "코스피"
   },
   {
+    "theme": "6G",
+    "name": "삼성전자",
+    "code": "005930",
+    "market": "코스피"
+  },
+  {
+    "theme": "6G",
+    "name": "LG전자",
+    "code": "066570",
+    "market": "코스피"
+  },
+  {
+    "theme": "6G",
+    "name": "SK텔레콤",
+    "code": "017670",
+    "market": "코스피"
+  },
+  {
+    "theme": "6G",
+    "name": "케이엠더블유",
+    "code": "032500",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "에이스테크",
+    "code": "088800",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "RFHIC",
+    "code": "218410",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "쏠리드",
+    "code": "050890",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "센서뷰",
+    "code": "321370",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "LIG아큐버",
+    "code": "073490",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "오이솔루션",
+    "code": "138080",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "기가레인",
+    "code": "049080",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "인텔리안테크",
+    "code": "189300",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "AP위성",
+    "code": "211270",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "에치에프알",
+    "code": "230240",
+    "market": "코스닥"
+  },
+  {
+    "theme": "6G",
+    "name": "옵티코어",
+    "code": "380540",
+    "market": "코스닥"
+  },
+  {
     "theme": "자율주행",
     "name": "현대차",
     "code": "005380",
