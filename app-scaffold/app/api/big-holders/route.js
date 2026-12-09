@@ -6,7 +6,7 @@
 //   /api/big-holders?probe=회사고유번호(8자리) → 점검용: 그 회사 원자료 앞 3줄
 //   전부 금융감독원 DART 공개 자료입니다(주가 자료 아님).
 
-import { getBigHolderData } from "../../../lib/bigHolders";
+import { getBigHolderData, lastSkipReason } from "../../../lib/bigHolders";
 import { dartGet } from "../../../lib/disclosures";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,6 @@ export async function GET(request) {
   const data = await getBigHolderData({ refresh });
   if (!data) return Response.json({ rows: [], error: "아직 받아 둔 자료가 없습니다." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (sp.get("full") === "1") return Response.json(data, { headers: { "Cache-Control": "no-store" } });
-  if (refresh) return Response.json({ ok: true, rows: data.rows.length, left: data.left ?? null, savedAt: data.savedAt, via: data.via || null }, { headers: { "Cache-Control": "no-store" } });
+  if (refresh) return Response.json({ ok: true, rows: data.rows.length, left: data.left ?? null, savedAt: data.savedAt, updatedAt: data.updatedAt, via: data.via || null, skipped: lastSkipReason() || null }, { headers: { "Cache-Control": "no-store" } });
   return Response.json({ savedAt: data.savedAt, today: data.today, stale: !!data.stale, rows: data.rows.slice(0, 300) }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=600" } });
 }

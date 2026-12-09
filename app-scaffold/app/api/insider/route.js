@@ -6,7 +6,7 @@
 //   /api/insider?probe=1    → 점검용: 삼성전자 한 곳의 원자료 앞 3줄(자료 모양 확인)
 //   전부 금융감독원 DART 공개 자료입니다(주가 자료 아님).
 
-import { getInsiderData, publicView } from "../../../lib/insider";
+import { getInsiderData, publicView, lastSkipReason } from "../../../lib/insider";
 import { dartGet } from "../../../lib/disclosures";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +28,6 @@ export async function GET(request) {
   }
   // full=1: 저장용 표시(done)까지 통째로 — Cloudflare가 Vercel에서 넘겨받을 때만 씀
   if (sp.get("full") === "1") return Response.json(data, { headers: { "Cache-Control": "no-store" } });
-  if (refresh) return Response.json({ ok: true, rows: data.rows.length, left: data.left ?? null, savedAt: data.savedAt, via: data.via || null }, { headers: { "Cache-Control": "no-store" } });
+  if (refresh) return Response.json({ ok: true, rows: data.rows.length, left: data.left ?? null, savedAt: data.savedAt, updatedAt: data.updatedAt, via: data.via || null, skipped: lastSkipReason() || null }, { headers: { "Cache-Control": "no-store" } });
   return Response.json(publicView(data, 300), { headers: { "Cache-Control": "public, max-age=0, s-maxage=600" } });
 }

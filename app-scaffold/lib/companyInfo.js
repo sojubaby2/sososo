@@ -152,7 +152,7 @@ export async function refreshCompanyInfo(code) {
     return null;
   };
   if (!(await dartHealthy())) return waitMark(); // DART가 막혀 있으면 부르지 않음
-  if (!(await takeBudget(3))) return waitMark(); // 이번 시간 몫을 다 썼으면 다음에
+  if (!(await takeBudget("company", 3))) return waitMark(); // 이번 시간 몫을 다 썼으면 다음에
   const info = await fetchCompanyInfo(code).catch(() => null);
   if (!info) return waitMark();
   if (redis) await redis.set(infoKey(code), info, { ex: info.none ? NONE_SEC : KEEP_SEC }).catch(() => {});

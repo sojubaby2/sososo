@@ -61,13 +61,22 @@ export function holderRowFrom(e, it) {
   };
 }
 
+// [2026-12-09] 이번 차례에 왜 못 돌았는지(점검용 — ?refresh=1 답에 같이 나옴)
+let lastSkip = "";
+const skip = (why) => {
+  lastSkip = why;
+  return null;
+};
+export const lastSkipReason = () => lastSkip;
+
 async function collect(last) {
   // [2026-12-08] 공시 일정 수집이 최근에 성공했을 때만(=DART가 멀쩡할 때만) 움직이고, 이번 시간 몫 안에서만 부름
-  if (!(await dartHealthy())) return null;
-  if (!(await takeBudget(MAX_CORPS_PER_RUN + 30))) return null;
+  if (!(await dartHealthy())) return skip("DART 쉬는 중(공시 일정 수집이 최근 2시간 안에 성공한 적 없음)");
+  if (!(await takeBudget("big", MAX_CORPS_PER_RUN + 30))) return skip("이번 시간 몫을 다 씀");
   const today = kstTodayIso();
   const list = await fetchList("D", addDays(today, -LIST_DAYS), today, { pblntf_detail_ty: "D001" }, 20);
-  if (!list.length) return null;
+  if (!list.length) return skip("신고 목록을 못 받음");
+  lastSkip = "";
   const keepFrom = addDays(today, -KEEP_DAYS);
   const rows = (last?.rows || []).filter((r) => r.date >= keepFrom);
   const done = { ...(last?.done || {}) };

@@ -44,8 +44,11 @@ export function groupByCompany(rows, dir, fromIso) {
     lead: { who: g.top.who, role: roleText(g.top), rank: rankOfRole(g.top) },
     people: [...g.people.values()].sort((a, b) => b.rank - a.rank || b.shares - a.shares).slice(0, 4),
   }));
-  // 여러 사람이 같이 움직인 회사 먼저 → 직위가 무거운 사람 → 지분율 변화가 큰 순
-  out.sort((a, b) => b.count - a.count || b.lead.rank - a.lead.rank || b.rateSum - a.rateSum || b.shares - a.shares);
+  // [2026-12-09 고침] 지분율 변화가 거의 없는 소량(합쳐서 0.01%p 미만)은 맨 뒤로.
+  //   실제 자료를 보니 "카카오 · 14명 · +1,414주"처럼 인원만 많고 양은 의미 없는 신고(우리사주·상여 등)가 1위로 올라왔습니다.
+  // 그다음: 여러 사람이 같이 움직인 회사 → 직위가 무거운 사람 → 지분율 변화가 큰 순
+  const big = (g) => (g.rateSum >= 0.01 ? 1 : 0);
+  out.sort((a, b) => big(b) - big(a) || b.count - a.count || b.lead.rank - a.lead.rank || b.rateSum - a.rateSum || b.shares - a.shares);
   return out;
 }
 

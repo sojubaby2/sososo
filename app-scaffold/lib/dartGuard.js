@@ -13,7 +13,7 @@
 //   ① 가장 중요한 "공시 일정" 수집만 평소대로 시도합니다(30분에 한 번, 가벼움). 이게 성공하면 "DART 정상" 표시를 남깁니다.
 //   ② 나머지 무거운 일(내부자·큰손·요약·회사 정보)은 "DART 정상" 표시가 있을 때만 움직입니다.
 //      → DART가 막혀 있는 동안에는 공시 일정 말고는 아무도 DART를 부르지 않습니다.
-//   ③ 무거운 일끼리도 한 시간에 쓸 수 있는 횟수를 정해 두고 그 안에서만 부릅니다(HOURLY_BUDGET).
+//   ③ 무거운 일마다 한 시간에 쓸 수 있는 횟수를 따로 정해 두고 그 안에서만 부릅니다(HOURLY_BUDGET).
 //
 // 비용: Redis 작은 칸 읽기/쓰기 몇 번(일 한 번 할 때마다 1~2회) — 사실상 0.
 
@@ -21,7 +21,16 @@ import { getRedis } from "./redis";
 
 const OK_KEY = "dart:ok:v1";
 const OK_TTL_SEC = 2 * 3600; // 공시 일정 수집이 2시간 안에 성공한 적이 있어야 "정상"
-const HOURLY_BUDGET = 400; // 무거운 일들이 한 시간에 DART를 부를 수 있는 횟수(하루 한도 2만 건의 절반에도 못 미침)
+// [2026-12-09 고침] 한 시간 몫을 "일마다 따로" 둡니다.
+//   처음에는 전부 합쳐 400번이었는데, 종목 화면 회사 정보가 그 몫을 먼저 다 써 버려서
+//   내부자 매매가 하루 종일 한 번도 못 돌았습니다(12/8 신고가 0건으로 남아 있던 원인).
+//   합계 450번/시간 — 하루 한도 2만 건의 절반 정도이고, 한 번에 2개씩만 부르므로 몰리지 않습니다.
+const HOURLY_BUDGET = {
+  insider: 120, // 내부자 매매(한 번 도는 데 70번쯤)
+  big: 120, // 큰손 지분
+  sum: 60, // 공시 한 줄 요약(30분마다 최대 12건)
+  company: 150, // 종목 화면 회사 정보(종목 하나에 3번 → 한 시간에 50종목)
+};
 
 // 공시 일정 수집이 성공/실패했을 때 부름
 export async function markDart(ok) {
@@ -46,16 +55,17 @@ export async function dartHealthy() {
   }
 }
 
-// 이번 시간에 n번 더 불러도 되나 — 되면 그만큼 미리 적어 두고 true.
-export async function takeBudget(n) {
+// 이번 시간에 n번 더 불러도 되나 — 되면 그만큼 미리 적어 두고 true. who = "insider" | "big" | "sum" | "company"
+export async function takeBudget(who, n) {
   const redis = getRedis();
-  if (!redis) return false;
+  const limit = HOURLY_BUDGET[who];
+  if (!redis || !limit) return false;
   const hour = new Date().toISOString().slice(0, 13);
-  const key = `dart:budget:${hour}`;
+  const key = `dart:budget:${who}:${hour}`;
   try {
     const used = await redis.incrby(key, n);
     if (used === n) await redis.expire(key, 2 * 3600);
-    if (used > HOURLY_BUDGET) {
+    if (used > limit) {
       await redis.decrby(key, n);
       return false;
     }

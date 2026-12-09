@@ -259,7 +259,7 @@ async function attachSummaries(recent, today) {
   const todo = recent.filter((r) => r.date >= from && summaryKind(r.title) && !(r.rceptNo in store)).slice(0, SUM_PER_RUN);
   let changed = false;
   // [2026-12-08] 한 번에 2건씩, 사이사이 쉬어 가며. 이번 시간 몫(lib/dartGuard.js)이 남아 있을 때만.
-  if (todo.length && process.env.DART_API_KEY && (await takeBudget(todo.length))) {
+  if (todo.length && process.env.DART_API_KEY && (await takeBudget("sum", todo.length))) {
     const t0 = Date.now();
     await mapLimit(todo, 2, async (r) => {
       if (Date.now() - t0 > SUM_BUDGET_MS) return;
