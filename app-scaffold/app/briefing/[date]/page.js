@@ -12,10 +12,24 @@ import { getRedis } from "../../../lib/redis";
 import { getPremarket, getPremarketDates } from "../../../lib/premarket";
 import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { redirect } from "next/navigation";
+// [2026-12-09] 시세를 끈 동안에는 "직접 쓴 브리핑"(lib/briefs.js) — 주소 예) /briefing/2026-12-09-close
+import { BriefPage } from "../../../components/ManualBrief";
+import { briefBySlug, KIND_LABEL, briefDateText, briefPath } from "../../../lib/briefs";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
+  if (!SHOW_PRICES) {
+    const m = briefBySlug(params.date);
+    if (!m) return {};
+    const description = `${m.lead} ${m.points.join(" · ")}`.slice(0, 160);
+    return {
+      title: `${briefDateText(m.date)} ${KIND_LABEL[m.kind]} — ${m.title} | 뉴스매매`,
+      description,
+      alternates: { canonical: briefPath(m) },
+      openGraph: { title: m.title, description, type: "article", publishedTime: m.date, siteName: "뉴스매매", locale: "ko_KR" },
+    };
+  }
   const b = await getPremarket(getRedis(), params.date).catch(() => null);
   if (!b) return {};
   const md = `${Number(b.date.slice(5, 7))}월 ${Number(b.date.slice(8, 10))}일`;
@@ -29,9 +43,17 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function BriefingDayPage({ params }) {
-  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 이 화면은 쉽니다 — 가격 자료로만 만들어지는 화면이라 홈으로 보냄.
-  //   SHOW_PRICES를 true로 되돌리면 그대로 다시 열립니다.
-  if (!SHOW_PRICES) redirect("/");
+  // [2026-12-09] 시세를 끈 동안에는 "직접 쓴 브리핑" 한 편을 보여 줌. 없는 주소(예전 날짜 주소 포함)는 브리핑 목록으로.
+  if (!SHOW_PRICES) {
+    const m = briefBySlug(params.date);
+    if (!m) redirect("/briefing");
+    return (
+      <div>
+        <Header />
+        <BriefPage brief={m} />
+      </div>
+    );
+  }
   const redis = getRedis();
   const b = await getPremarket(redis, params.date).catch(() => null);
   if (!b) notFound();

@@ -11,21 +11,45 @@ import { getRedis } from "../../lib/redis";
 import { getPremarket, getPremarketDates } from "../../lib/premarket";
 import { koreanDate } from "../../lib/marketDay";
 import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
-import { redirect } from "next/navigation";
+// [2026-12-09] 시세를 끈 동안에는 "직접 쓴 브리핑"(lib/briefs.js)을 보여 줌 — 재성님: "ㅇㅇ 브리핑이라고 만들고"
+import { BriefIndex } from "../../components/ManualBrief";
+import { sortedBriefs, KIND_LABEL, briefDateText } from "../../lib/briefs";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
+const PRICE_META = {
   title: "장전 브리핑 — 매일 아침 미국장·밤사이 뉴스·오늘 주목 테마 | 뉴스매매",
   description:
     "매 거래일 아침 7시 40분, 밤사이 나스닥·미국 주요 종목·환율과 전 거래일 장 마감 이후 속보를 종합해 오늘 한국장 분위기, 주목 테마와 종목, 조심할 점을 정리합니다.",
   alternates: { canonical: "/briefing" },
 };
 
+export function generateMetadata() {
+  if (SHOW_PRICES) return PRICE_META;
+  const latest = sortedBriefs()[0];
+  return {
+    title: latest
+      ? `${briefDateText(latest.date)} ${KIND_LABEL[latest.kind]} — ${latest.title} | 뉴스매매`
+      : "브리핑 — 오늘 증시 장전·장마감 정리 | 뉴스매매",
+    description: latest
+      ? `${latest.lead} ${latest.points.join(" · ")}`.slice(0, 160)
+      : "오늘 코스피·코스닥이 왜 올랐고 왜 내렸는지, 내일은 무엇을 봐야 하는지 기사를 모아 정리합니다.",
+    alternates: { canonical: "/briefing" },
+    openGraph: { title: latest ? latest.title : "뉴스매매 브리핑", description: latest?.lead || "", type: "website", siteName: "뉴스매매", locale: "ko_KR" },
+  };
+}
+
 export default async function BriefingIndexPage() {
-  // [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 이 화면은 쉽니다 — 가격 자료로만 만들어지는 화면이라 홈으로 보냄.
-  //   SHOW_PRICES를 true로 되돌리면 그대로 다시 열립니다.
-  if (!SHOW_PRICES) redirect("/");
+  // [2026-12-09] 시세를 끈 동안(lib/priceMode.js)에는 예전 자동 브리핑 대신 "직접 쓴 브리핑"(lib/briefs.js)을 보여 줍니다.
+  //   (12/7~12/8에는 홈으로 보냈습니다.) SHOW_PRICES를 true로 되돌리면 아래 예전 화면이 그대로 다시 열립니다.
+  if (!SHOW_PRICES) {
+    return (
+      <div>
+        <Header />
+        <BriefIndex />
+      </div>
+    );
+  }
   const redis = getRedis();
   let dates = [];
   try {

@@ -24,6 +24,7 @@ import { blogPosts } from "../lib/allBlogPosts";
 import { allStockCodes } from "../lib/stockDirectory";
 import { getMarketDates } from "../lib/marketDay";
 import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
+import { briefs } from "../lib/briefs"; // [2026-12-09] 직접 쓴 브리핑
 import { allThemeSlugs } from "../lib/themeSlug"; // [2026-12-04] 테마별 전용 페이지
 
 const SITE_URL = "https://newsmeme.co.kr";
@@ -49,7 +50,7 @@ export default async function sitemap() {
   // 화면과 패턴검색을 높게, 거의 안 바뀌는 약관·개인정보 안내를 낮게 뒀습니다.
   // /health와 /admin은 내부용이라 일부러 뺐습니다(robots.js에서도 막아둠).
   // [2026-12-07] 시세를 끈 동안에는 쉬는 화면(패턴검색·종목 분석기·밤사이 미국·장 마감·장전 브리핑)을 목록에서 뺍니다.
-  const PRICE_ONLY = ["/patterns", "/analyzer", "/overnight", "/market", "/briefing"];
+  const PRICE_ONLY = ["/patterns", "/analyzer", "/overnight", "/market"]; // [2026-12-09] /briefing은 직접 쓴 브리핑으로 다시 열어서 뺌
   const staticPagesAll = [
     { path: "", changeFrequency: "hourly", priority: 1.0 },
     { path: "/patterns", changeFrequency: "daily", priority: 0.9 },
@@ -132,5 +133,10 @@ export default async function sitemap() {
     priority: 0.8,
   }));
 
-  return [...staticPages, ...columnPages, ...themePages, ...marketPages, ...stockPages];
+  // [2026-12-09 추가] 직접 쓴 브리핑(lib/briefs.js) — 시세를 끈 동안에만
+  const briefPages = SHOW_PRICES
+    ? []
+    : briefs.map((b) => ({ url: `${SITE_URL}/briefing/${b.slug}`, lastModified: new Date(`${b.date}T07:00:00Z`), changeFrequency: "yearly", priority: 0.7 }));
+
+  return [...staticPages, ...columnPages, ...themePages, ...marketPages, ...briefPages, ...stockPages];
 }

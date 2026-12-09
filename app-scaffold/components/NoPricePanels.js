@@ -27,6 +27,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Flame, FileText, CalendarDays, TrendingUp, UserCheck } from "lucide-react";
 import { upcomingEconEvents, kstParts } from "../lib/econEvents";
+import { sortedBriefs, KIND_LABEL, briefDateText, briefPath } from "../lib/briefs"; // [2026-12-09] 직접 쓴 브리핑
 import { summaryLine, summaryTone, summaryWeight } from "../lib/discSummary";
 import { groupByCompany } from "../lib/insiderView";
 import { themePath } from "../lib/themeSlug";
@@ -331,6 +332,31 @@ export function SchedulePanel() {
 }
 
 // ─────────────────────────────────────────────────────────────
+// 3-1) 최신 브리핑 한 칸 — 직접 쓴 브리핑(lib/briefs.js) 중 가장 최근 것. 사흘이 지난 브리핑은 홈에 걸지 않음.
+//   [2026-12-09] 재성님: "ㅇㅇ 브리핑이라고 만들고"
+// ─────────────────────────────────────────────────────────────
+export function BriefCard() {
+  const now = useNow(10 * 60000);
+  const latest = sortedBriefs()[0];
+  if (!latest) return null;
+  const age = (Date.parse(`${kstIso(now)}T00:00:00Z`) - Date.parse(`${latest.date}T00:00:00Z`)) / 86400000;
+  if (age > 3) return null;
+  return (
+    <section className="panel np-panel np-brief" aria-label="최신 브리핑">
+      <Link href={briefPath(latest)} className="np-brief-link">
+        <span className="np-brief-top">
+          <span className={`bf-kind ${latest.kind}`}>{KIND_LABEL[latest.kind]}</span>
+          <span className="np-brief-date">{briefDateText(latest.date)}</span>
+        </span>
+        <b className="np-brief-title">{latest.title}</b>
+        <span className="np-brief-points">{latest.points[0]}</span>
+        <span className="np-brief-more">브리핑 읽기 →</span>
+      </Link>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
 // 3-2) 요즘 뜨는 테마 — 우리 속보에서 차지하는 비중이 늘어난 테마(lib/themeTrend.js)
 //   [2026-12-07] 재성님: "1,2,3번 먼저" 중 3번. 주가가 아니라 "속보가 얼마나 몰리는지"로 매긴 순위입니다.
 // ─────────────────────────────────────────────────────────────
@@ -520,6 +546,7 @@ export function MobileNoPrice({ items, activeTheme, onPickTheme, ad = null }) {
   return (
     <div className="np-mobile">
       <TvTicker />
+      <BriefCard />
       <NewsHeatPanel items={items} activeTheme={activeTheme} onPick={onPickTheme} />
       <TrendPanel />
       <DisclosurePanel />

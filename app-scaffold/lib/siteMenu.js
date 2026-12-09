@@ -26,7 +26,8 @@ import { SHOW_PRICES } from "./priceMode";
 // [2026-12-07] 시세를 끈 동안(lib/priceMode.js) 가격으로 만드는 메뉴는 숨깁니다.
 //   재성님: "패턴검색은 아예 없애버려야겠네 / 종목 분석기도 그렇고" + 장전·장 마감 브리핑(야후·네이버·거래소 숫자로 만든 글)
 //   메뉴 줄 자체는 지우지 않았습니다 — SHOW_PRICES를 true로 되돌리면 그대로 다시 나옵니다.
-const PRICE_ONLY_MENUS = ["/briefing", "/market", "/patterns", "/analyzer"];
+// [2026-12-09] "/briefing"은 목록에서 뺐습니다 — 시세 없이 "직접 쓴 브리핑"(lib/briefs.js)으로 다시 열었기 때문.
+const PRICE_ONLY_MENUS = ["/market", "/patterns", "/analyzer"];
 
 const ALL_MENU = [
   // [2026-10-29 순서 변경] 재성님: "홈, 장전브리핑, 장마감 정리, 테마별 종목정리, 패턴검색, 공시일정, 공모주정보, 차트가이드, 칼럼"
@@ -35,7 +36,8 @@ const ALL_MENU = [
   { href: "/", label: "실시간 뉴스 속보", short: "실시간 속보", icon: "zap", match: (p) => p === "/", live: true },
   // [2026-10-29 추가] 매일 아침 장전 브리핑(app/briefing, lib/premarket.js)
   // [2026-11-02] 고정 "NEW" 표시는 뺐습니다 — 대신 메뉴마다 그날 바뀐 내용을 작게 보여 줌(lib/navBadges.js, components/Header.js)
-  { href: "/briefing", label: "장전 브리핑", short: "장전 브리핑", icon: "sunrise" },
+  // [2026-12-09] 재성님: "ㅇㅇ 브리핑이라고 만들고" — 시세를 끈 동안에는 장전·장마감을 한 메뉴 "브리핑"으로
+  { href: "/briefing", label: SHOW_PRICES ? "장전 브리핑" : "브리핑", short: SHOW_PRICES ? "장전 브리핑" : "브리핑", icon: "sunrise" },
   { href: "/market", label: "장 마감 브리핑", short: "장 마감 브리핑", icon: "bars" },
   // [2026-11-30] 재성님: 네이버 검색 결과 아래 메뉴에 "테마별종목정리"로 나오게 → 이름을 다시 "테마별 종목정리"로(긴 이름은 네이버가 안 골라 줌)
   { href: "/themes", label: "테마별 종목정리", short: "테마별 종목", icon: "layers", vignette: true },

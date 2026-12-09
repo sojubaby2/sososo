@@ -4328,3 +4328,47 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 .m-install-how li + li { margin-top: 5px; }
 .m-install-how p { margin: 10px 0 0; }
 .m-install-how svg { vertical-align: -2px; }
+
+/* ── [2026-12-09] 직접 쓴 브리핑(app/briefing, components/ManualBrief.js) ── 재성님: "ㅇㅇ 브리핑이라고 만들고" */
+.bf-page { padding-top: 28px; }
+.bf-page-title { margin: 0 0 18px; font-size: 13px; color: var(--ink-soft); }
+.bf-kicker { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 13.5px; color: var(--ink-muted); }
+.bf-kind { display: inline-block; padding: 3px 9px; border-radius: 5px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--amber-tint-ink); background: var(--amber-tint); }
+.bf-kind.pre { color: var(--ink); background: color-mix(in oklab, var(--border) 70%, transparent); }
+.legal-page .bf-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; color: var(--ink); word-break: keep-all; }
+.legal-page .bf-title a { color: inherit; text-decoration: none; }
+.legal-page .bf-lead { margin: 0 0 18px; font-size: 16px; line-height: 1.7; color: var(--ink-muted); word-break: keep-all; }
+.legal-page .bf-points { list-style: none; margin: 0 0 8px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.legal-page .bf-points li { position: relative; margin: 0; padding: 5px 0 5px 18px; font-size: 15px; font-weight: 600; line-height: 1.55; color: var(--ink); word-break: keep-all; }
+.legal-page .bf-points li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+.bf-body h2 { margin-top: 30px; font-size: 19px; }
+.legal-page .bf-body p, .legal-page .bf-body li { font-size: 15.5px; line-height: 1.8; word-break: keep-all; }
+.legal-page .bf-body li { margin-bottom: 10px; }
+.bf-sources { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--border); }
+.legal-page .bf-sources h2 { margin: 0 0 8px; font-size: 14px; color: var(--ink-muted); }
+.legal-page .bf-sources li { font-size: 13px; line-height: 1.6; }
+.legal-page .bf-sources a { color: var(--ink-muted); }
+.legal-page .bf-note { margin-top: 12px; font-size: 12.5px; line-height: 1.65; color: var(--ink-soft); }
+.bf-older { margin-top: 28px; }
+.legal-page .bf-older ul { list-style: none; margin: 0; padding: 0; }
+.legal-page .bf-older li { margin: 0; border-top: 1px solid var(--border); }
+.legal-page .bf-older a { display: flex; align-items: baseline; gap: 10px; padding: 12px 2px; color: var(--ink); text-decoration: none; }
+.bf-older a b { flex: 1; font-size: 15px; font-weight: 600; word-break: keep-all; }
+.bf-older a time { flex-shrink: 0; font-size: 12.5px; color: var(--ink-soft); }
+.bf-older a:hover b { text-decoration: underline; }
+.bf-pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; font-size: 13.5px; }
+.legal-page .bf-pager a { color: var(--ink-muted); text-decoration: none; }
+.legal-page .bf-pager a:hover { color: var(--ink); }
+@media (max-width: 760px) {
+  .legal-page .bf-title { font-size: 23px; }
+  .legal-page .bf-lead { font-size: 15px; }
+  .legal-page .bf-older a { flex-wrap: wrap; }
+}
+.np-brief { padding: 0; }
+.np-brief-link { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; color: var(--ink); text-decoration: none; }
+.np-brief-top { display: flex; align-items: center; gap: 8px; }
+.np-brief-date { font-size: 12.5px; color: var(--ink-soft); }
+.np-brief-title { font-size: 15.5px; font-weight: 700; line-height: 1.45; letter-spacing: -0.01em; word-break: keep-all; }
+.np-brief-points { font-size: 12.5px; color: var(--ink-muted); line-height: 1.5; }
+.np-brief-more { font-size: 12.5px; font-weight: 600; color: var(--amber); }
+.np-brief-link:hover .np-brief-title { text-decoration: underline; }
