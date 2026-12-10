@@ -1264,6 +1264,8 @@ export async function publishFeedItem(redis, item, publishedThisRun) {
     savedAt: new Date().toISOString(),
     ...(item.source ? { source: item.source } : {}),
     ...(item.channel ? { channel: item.channel } : {}),
+    // [2026-12-10 추가] 미국 지표 결과 속보 표시(관련 종목 없이 올라가는 글) — 값은 "미국 소비자물가" 같은 이름
+    ...(item.econ ? { econ: item.econ } : {}),
   };
   await redis.lpush("feed", JSON.stringify(feedItem));
   await redis.ltrim("feed", 0, FEED_MAX_LENGTH - 1);

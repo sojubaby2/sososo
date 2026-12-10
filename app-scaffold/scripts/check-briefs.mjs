@@ -1,0 +1,120 @@
+// scripts/check-briefs.mjs
+//
+// [2026-12-10 신설] 브리핑 파일(lib/briefs.js) 검사기 — 자동 업로드가 사이트를 깨뜨리지 않게 올리기 전에 돌립니다.
+//   쓰는 법(저장소 맨 위 폴더에서):  node app-scaffold/scripts/check-briefs.mjs
+//   통과하면 "OK"와 함께 끝나고, 문제가 있으면 무엇이 틀렸는지 적고 실패(종료 코드 1)합니다.
+//   설치할 것이 없습니다(Node만 있으면 됨). 사이트를 통째로 빌드하지 않아도 양식 오류를 잡습니다.
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const lib = join(here, "..", "lib");
+const errors = [];
+const bad = (slug, msg) => errors.push(`[${slug}] ${msg}`);
+
+let mod;
+try {
+  mod = await import(pathToFileURL(join(lib, "briefs.js")).href);
+} catch (e) {
+  console.error("briefs.js 를 읽다가 오류(문법 오류일 가능성):", e.message);
+  process.exit(1);
+}
+const { briefs, KIND_LABEL, sortedBriefs } = mod;
+const themeNames = new Set(JSON.parse(readFileSync(join(lib, "themeData.json"), "utf8")).map((r) => r.theme));
+
+const isStr = (v) => typeof v === "string" && v.trim().length > 0;
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+const isUrl = (v) => isStr(v) && /^https?:\/\/[^\s]+$/.test(v);
+const WEEKDAY = { pre: [1, 2, 3, 4, 5], mid: [1, 2, 3, 4, 5], close: [1, 2, 3, 4, 5], sat: [6], sun: [0] };
+
+function checkBody(slug, name, body) {
+  if (!Array.isArray(body)) return bad(slug, `${name} 가 목록이 아님`);
+  for (const [i, b] of body.entries()) {
+    const at = `${name}[${i}]`;
+    if (b.type === "h2" || b.type === "p") {
+      if (!isStr(b.text)) bad(slug, `${at} text 없음`);
+    } else if (b.type === "ul") {
+      if (!Array.isArray(b.items) || !b.items.length || !b.items.every(isStr)) bad(slug, `${at} items 가 비었거나 글자가 아님`);
+    } else if (b.type === "stats") {
+      if (!Array.isArray(b.items) || !b.items.length) bad(slug, `${at} items 없음`);
+      for (const x of b.items || []) {
+        if (!isStr(x.label) || !isStr(x.value)) bad(slug, `${at} 타일에 label/value 없음`);
+        if (x.dir && !["up", "down", "flat"].includes(x.dir)) bad(slug, `${at} dir 는 up/down/flat 중 하나`);
+      }
+    } else if (b.type === "bars") {
+      if (!Array.isArray(b.items) || b.items.length < 2) bad(slug, `${at} 막대는 2개 이상`);
+      for (const x of b.items || []) if (!isStr(x.label) || !isNum(x.value)) bad(slug, `${at} 막대 "${x.label}" 의 value 가 숫자가 아님`);
+    } else if (b.type === "table") {
+      if (!Array.isArray(b.rows) || !b.rows.length) bad(slug, `${at} rows 없음`);
+      const w = b.head?.length || b.rows?.[0]?.length;
+      for (const r of b.rows || []) if (!Array.isArray(r) || r.length !== w || !r.every(isStr)) bad(slug, `${at} 표의 칸 수가 안 맞거나 빈 칸이 있음`);
+    } else {
+      bad(slug, `${at} 알 수 없는 type "${b.type}"`);
+    }
+  }
+}
+
+if (!Array.isArray(briefs) || !briefs.length) {
+  console.error("briefs 가 비어 있음");
+  process.exit(1);
+}
+const seen = new Set();
+for (const b of briefs) {
+  const slug = b.slug || "(slug 없음)";
+  if (!/^\d{4}-\d{2}-\d{2}-(pre|mid|close|sat|sun)$/.test(b.slug || "")) bad(slug, 'slug 는 "YYYY-MM-DD-종류" 모양이어야 함');
+  if (seen.has(b.slug)) bad(slug, "같은 slug 가 두 번 있음");
+  seen.add(b.slug);
+  if (!KIND_LABEL[b.kind]) bad(slug, `kind "${b.kind}" 는 없는 종류`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || "") || Number.isNaN(Date.parse(`${b.date}T00:00:00Z`))) bad(slug, "date 가 날짜가 아님");
+  else {
+    if (!String(b.slug).startsWith(`${b.date}-${b.kind}`)) bad(slug, "slug 와 date·kind 가 서로 다름");
+    const wd = new Date(`${b.date}T00:00:00Z`).getUTCDay();
+    if (WEEKDAY[b.kind] && !WEEKDAY[b.kind].includes(wd)) bad(slug, `${KIND_LABEL[b.kind]}인데 요일이 맞지 않음`);
+  }
+  if (!isStr(b.title) || b.title.length > 70) bad(slug, "title 이 없거나 70자를 넘음");
+  if (!isStr(b.lead)) bad(slug, "lead 없음");
+  if (!Array.isArray(b.points) || b.points.length !== 3 || !b.points.every(isStr)) bad(slug, "points 는 정확히 3줄");
+  checkBody(slug, "body", b.body);
+  if (b.after) checkBody(slug, "after", b.after);
+  if (!Array.isArray(b.sources) || b.sources.length < 3) bad(slug, "sources(출처 기사)는 3건 이상");
+  for (const s of b.sources || []) if (!isStr(s.name) || !isStr(s.title) || !isUrl(s.url)) bad(slug, "sources 에 name/title/url 이 빠졌거나 주소가 아님");
+  if (b.fear) {
+    const v = b.fear.vix;
+    if (!v || !isNum(v.value) || v.value <= 0 || v.value > 150) bad(slug, "fear.vix.value 가 이상함");
+    if (v && v.prev !== undefined && !isNum(v.prev)) bad(slug, "fear.vix.prev 가 숫자가 아님");
+    if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v.date || "")) bad(slug, "fear.vix.date 없음");
+    if (v && (!isStr(v.source?.name) || !isUrl(v.source?.url))) bad(slug, "fear.vix.source(출처) 없음");
+  }
+  if (b.themes) {
+    if (b.kind !== "pre") bad(slug, "themes 칸은 장전(pre) 브리핑에서만 씀");
+    for (const t of b.themes) {
+      if (!themeNames.has(t.name)) bad(slug, `테마 이름 "${t.name}" 이 lib/themeData.json 에 없음(글자까지 똑같아야 함)`);
+      if (!isStr(t.us) || !isStr(t.kr) || !isStr(t.caution)) bad(slug, `테마 "${t.name}" 에 us/kr/caution 중 빠진 것이 있음`);
+    }
+  }
+  // 2026-12-10 이후 글은 의견·그림이 반드시 있어야 함(그 전 글은 양식이 생기기 전)
+  if (b.date >= "2026-12-10") {
+    if (!b.view || !isStr(b.view.title) || !Array.isArray(b.view.paras) || !b.view.paras.length || !b.view.paras.every(isStr)) bad(slug, "view(브리핑 의견)가 없거나 비어 있음");
+    if (b.view?.watch && !b.view.watch.every(isStr)) bad(slug, "view.watch 에 빈 칸이 있음");
+    const all = [...(b.body || []), ...(b.after || [])];
+    if (!all.some((x) => x.type === "stats")) bad(slug, "숫자 타일(stats)이 없음");
+    if (!all.some((x) => x.type === "bars")) bad(slug, "막대 그림(bars)이 없음");
+    if (!all.some((x) => x.type === "table")) bad(slug, "표(table)가 없음");
+  }
+  const text = JSON.stringify(b);
+  if (/펀드\s*매니저|매수\s*추천|매도\s*추천|사세요|파세요/.test(text)) bad(slug, "쓰지 않기로 한 표현(펀드매니저·매수 추천 등)이 들어 있음");
+}
+try {
+  sortedBriefs();
+} catch (e) {
+  errors.push(`정렬 중 오류: ${e.message}`);
+}
+
+if (errors.length) {
+  console.error(`브리핑 검사 실패 (${errors.length}건):`);
+  for (const e of errors) console.error(" -", e);
+  process.exit(1);
+}
+console.log(`OK — 브리핑 ${briefs.length}편, 맨 앞: ${briefs[0].slug}`);

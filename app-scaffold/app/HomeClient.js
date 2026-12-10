@@ -186,11 +186,14 @@ function toCardShape(item, liveQuotes, pendingCodes, newsCounts) {
     // [2026-11-05] 이미 들어와 있는 카드 중 요약 글자가 깨진 것(�)은 요약을 숨김 — 원인은 app/api/telegram-ingest/route.js에서 고침
     summary: (String(item.summary || "").match(/\uFFFD/g) || []).length >= 2 ? "" : decodeEntities(item.summary),
     link: item.link,
-    confidence: hasLegitimate ? "confirmed" : "rumor",
-    reason: reason || "관련 근거 정보 없음",
+    // [2026-12-10] 미국 지표 결과 속보(item.econ)는 관련 종목이 없는 게 정상 → "시장 추정" 딱지·"근거 없음" 문구를 붙이지 않음
+    confidence: hasLegitimate || item.econ ? "confirmed" : "rumor",
+    reason: reason || (item.econ ? "" : "관련 근거 정보 없음"),
     badCatalyst: badMatch?.catalyst || null,
     reasons,
-    theme: themes[0] || null,
+    theme: themes[0] || item.econ || null,
+    // [2026-12-10] 미국 지표 결과 속보인지(테마 칸에 "미국 소비자물가"처럼 적히지만 실제 테마는 아니라 테마 링크는 달지 않음)
+    econ: item.econ || null,
     themes,
     stocks: item.matches.map((m) => {
       const live = liveQuotes?.[m.code];

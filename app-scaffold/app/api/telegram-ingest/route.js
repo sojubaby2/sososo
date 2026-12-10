@@ -22,6 +22,7 @@
 // 죽어서인지, 아니면 메시지는 오는데 전부 필터링되고 있어서인지"를 구분하기
 // 위함. 자세한 배경은 lib/runStatus.js 상단 설명 참고.
 import { getRedis } from "../../../lib/redis";
+import { econResultOf } from "../../../lib/econEvents";
 import { recordRun, RUN_TELEGRAM, countIngest, logRejected } from "../../../lib/runStatus";
 import {
   extractMatchCandidates,
@@ -527,6 +528,36 @@ export async function POST(request) {
   }
 
   const articleUrl = extractArticleUrl(rawText);
+
+  // [2026-12-10 추가] 미국 주요 지표 "결과" 속보 — 재성님: "미국 CPI 결과 발표 같은 건 한 줄로 속보칸에(일반 뉴스처럼), 관련주는 없어도 됨"
+  //   관련 종목이 없어도, 링크가 없어도 올립니다. 판단은 글자만 보고 하므로 AI 비용이 들지 않습니다(lib/econEvents.js econResultOf).
+  //   같은 지표는 하룻밤에 정해진 건수(보통 1건)만 올립니다. 올리지 못했으면 아래 원래 흐름을 그대로 탑니다.
+  const tryEconFlash = async (headline) => {
+    const t = stripBrandLeadingTags(String(headline || "")).trim();
+    const hit = econResultOf(t);
+    if (!hit || hasProfanity(t) || looksLikeBareUrl(t)) return null;
+    let n = 0;
+    try {
+      n = await redis.incr(`econflash:${hit.slot}`);
+      if (n === 1) await redis.expire(`econflash:${hit.slot}`, 60 * 60 * 30);
+    } catch {
+      return null;
+    }
+    if (n > hit.max) return null;
+    await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
+    const result = await publishFeedItem(
+      redis,
+      { id: key, keyword: "속보", title: t, summary: "", link: articleUrl || "https://newsmeme.co.kr/calendar", pubDate: date || new Date().toISOString(), matches: [], source: "telegram", channel, econ: hit.label },
+      []
+    );
+    await logIngest({ stage: "게재", title: t.slice(0, 80), matchCount: 0, econ: hit.kind });
+    return Response.json(result);
+  };
+  if (!looksLikeOperatorComment(rawTitle)) {
+    const flashed = await tryEconFlash(rawTitle);
+    if (flashed) return flashed;
+  }
+
   if (!articleUrl) {
     await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
     await logIngest({ stage: "제외", reason: "뉴스 링크 없음" });
@@ -601,6 +632,12 @@ export async function POST(request) {
   // 않고 여기서 끝냅니다(잡담·공지·해외 일반뉴스 등이 여기서 걸러집니다).
   // (위에서 미리 출발시켜 둔 종목 목록을 여기서 받기만 합니다 — 대부분은
   //  이미 도착해 있어서 기다리는 시간이 0에 가깝습니다.)
+  // [2026-12-10 추가] 원문 기사에서 가져온 제목으로도 한 번 더 확인(메시지 첫 줄이 운영자 한마디였던 경우)
+  if (title !== rawTitle) {
+    const flashed = await tryEconFlash(title);
+    if (flashed) return flashed;
+  }
+
   const universe = await universePromise;
   if (!universe) {
     await logIngest({ stage: "오류", step: "시세 목록(KRX) 가져오기", error: "getCachedUniverse가 null을 반환" });

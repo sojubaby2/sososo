@@ -259,7 +259,7 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
           {dense && <Chips n={lead} />}
           <div className="nb-actions">
             <OriginalLink n={lead} />
-            {dense && lead.theme && (
+            {dense && lead.theme && !lead.econ && (
               <a className="nb-themelink" href={`/themes?theme=${encodeURIComponent(lead.theme)}`}>
                 {lead.theme} 테마 전체 보기
               </a>
