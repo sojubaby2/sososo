@@ -56,7 +56,7 @@ function useNow(everyMs = 60000) {
 // ─────────────────────────────────────────────────────────────
 // 1) 뉴스지도
 //   최근 1시간에 테마별로 속보가 몇 건 들어왔는지, 그 앞 1시간보다 늘었는지 줄었는지.
-//   최근 1시간에 속보가 너무 적으면(밤·주말) "오늘" 기준으로 바꿔 보여 줍니다.
+//   최근 1시간에 속보가 너무 적으면(밤·주말) "오늘" 기준으로, 오늘도 없으면 최근 24시간 → 최근 3일로 넓혀 보여 줍니다.
 //   색은 가격의 빨강·파랑이 아니라 호박색 한 가지 — 진할수록 속보가 많은 테마.
 // ─────────────────────────────────────────────────────────────
 const HEAT_MAX = 9;
@@ -87,7 +87,17 @@ export function heatRows(items, now) {
   const day = count(start, now + 60000);
   const rows = [...day.m.entries()].map(([theme, c]) => ({ theme, count: c, diff: null }));
   rows.sort((a, b) => b.count - a.count);
-  return { scope: "오늘", hourly: false, total: day.total, rows: rows.slice(0, HEAT_MAX) };
+  if (rows.length) return { scope: "오늘", hourly: false, total: day.total, rows: rows.slice(0, HEAT_MAX) };
+  // [2026-12-13] 재성님: "뉴스지도가 사라짐" — 자정이 지나 "오늘" 속보가 아직 0건이면 칸이 통째로 숨겨지던 문제.
+  //   오늘 것이 없으면 최근 24시간, 그것도 없으면(주말·연휴) 최근 3일 기준으로 넓혀서 칸이 비지 않게 합니다.
+  for (const [hours, scope] of [[24, "최근 24시간"], [72, "최근 3일"]]) {
+    const wide = count(now - hours * HOUR, now + 60000);
+    if (!wide.m.size) continue;
+    const wideRows = [...wide.m.entries()].map(([theme, c]) => ({ theme, count: c, diff: null }));
+    wideRows.sort((x, y) => y.count - x.count);
+    return { scope, hourly: false, total: wide.total, rows: wideRows.slice(0, HEAT_MAX) };
+  }
+  return { scope: "오늘", hourly: false, total: 0, rows: [] };
 }
 
 export function NewsHeatPanel({ items, activeTheme = null, onPick }) {
