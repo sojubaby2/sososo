@@ -1,0 +1,19 @@
+/* Magic UI "Border Beam" — 원본의 Tailwind 꾸밈말을 일반 CSS로 옮긴 것(components/magicui/BorderBeam.js 참고) */
+.border-beam {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: var(--border-beam-width) solid transparent;
+  -webkit-mask-image: linear-gradient(transparent, transparent), linear-gradient(#000, #000);
+  mask-image: linear-gradient(transparent, transparent), linear-gradient(#000, #000);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-clip: padding-box, border-box;
+  mask-clip: padding-box, border-box;
+}
+.border-beam__light {
+  position: absolute;
+  aspect-ratio: 1 / 1;
+  background-image: linear-gradient(to left, var(--color-from), var(--color-to), transparent);
+}

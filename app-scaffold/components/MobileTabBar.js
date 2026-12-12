@@ -42,6 +42,8 @@ import {
 import { MENU, FOOTER_LINKS, isMenuActive } from "../lib/siteMenu";
 // [2026-12-08] "전체" 메뉴 맨 위의 앱 설치 단추
 import { InstallRow } from "./AppInstall";
+import { useNavBadges } from "./Header"; // [2026-12-10] 새 브리핑 표시에 씀
+import { NavNewDot } from "./BriefNew";
 import {
   HOME_TAB_STATE,
   FEED_NEW_EVENT,
@@ -77,6 +79,8 @@ const ICONS = {
 
 export default function MobileTabBar() {
   const pathname = usePathname() || "/";
+  // [2026-12-10] 어제·오늘 올라온 가장 최근 브리핑(없으면 빈 값) — 안 읽었으면 "전체" 탭과 메뉴의 "브리핑"에 빨간 점
+  const briefSlug = useNavBadges()["/briefing"]?.slug || "";
   const isHome = pathname === "/";
   const [homeTab, setHomeTab] = useState("feed");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -165,6 +169,8 @@ export default function MobileTabBar() {
                     <Icon size={22} strokeWidth={1.9} />
                   </span>
                   <span className="m-menu-lb">{m.short || m.label}</span>
+                  {/* [2026-12-10] 안 읽은 새 브리핑이 있으면 빨간 점 */}
+                  {m.href === "/briefing" && briefSlug && <NavNewDot slug={briefSlug} />}
                 </>
               );
               // [2026-10-28] 전면 광고를 허용한 메뉴(테마별 종목정리)는 일반 링크(<a>)로 — lib/siteMenu.js 설명 참고
@@ -250,6 +256,7 @@ export default function MobileTabBar() {
         >
           <span className="m-tab-ico">
             {menuOpen ? <X size={21} strokeWidth={2.4} /> : <LayoutGrid size={21} strokeWidth={activeKey === "all" ? 2.4 : 1.9} />}
+            {!menuOpen && briefSlug && <NavNewDot slug={briefSlug} />}
           </span>
           전체
         </button>

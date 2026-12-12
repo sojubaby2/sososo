@@ -23,6 +23,11 @@ import { getDisclosureData } from "./disclosures";
 import { fetchIpoSchedule, statusOf } from "./ipo";
 import { blogPosts } from "./allBlogPosts";
 import { extractThemes } from "./todayBrief";
+import { SHOW_PRICES } from "./priceMode";
+import { sortedBriefs } from "./briefs";
+
+// [2026-12-10] 직접 쓴 브리핑(lib/briefs.js)의 종류별 짧은 이름 — 메뉴 옆 표시용
+const BRIEF_SHORT = { pre: "장전", mid: "장중", close: "장마감", sat: "주말", sun: "전망" };
 
 const KST = 9 * 3600 * 1000;
 const kstIso = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
@@ -65,8 +70,21 @@ async function compute() {
   ]);
 
   // 장전 브리핑
-  if (pmDates?.[0] === today) out["/briefing"] = { text: "오늘", hot: true };
-  else if (wd >= 1 && wd <= 5 && hm < 900) out["/briefing"] = { text: "07:40", hot: false };
+  if (SHOW_PRICES) {
+    if (pmDates?.[0] === today) out["/briefing"] = { text: "오늘", hot: true };
+    else if (wd >= 1 && wd <= 5 && hm < 900) out["/briefing"] = { text: "07:40", hot: false };
+  } else {
+    // [2026-12-10] 재성님: "브리핑에 새 글 올라오면 표시 좀 나게 해"
+    //   시세를 끈 동안의 브리핑은 직접 쓴 글(lib/briefs.js)입니다. 오늘 올라온 글이 있으면 "장마감" 같은 종류 이름을 색 표시로,
+    //   그리고 어제·오늘 글이면 slug 를 같이 내려보내 "아직 안 읽은 새 글" 빨간 점에 씁니다(components/BriefNew.js).
+    const latestBrief = sortedBriefs()[0];
+    if (latestBrief && latestBrief.date >= addDays(today, -1)) {
+      out["/briefing"] =
+        latestBrief.date === today
+          ? { text: BRIEF_SHORT[latestBrief.kind] || "오늘", hot: true, title: latestBrief.title, slug: latestBrief.slug }
+          : { text: "", hot: false, slug: latestBrief.slug };
+    }
+  }
 
   // 장 마감 정리
   const lastMk = Array.isArray(mkDates) ? [...mkDates].sort().pop() : null;
@@ -119,4 +137,4 @@ async function compute() {
   return { badges: out, at: new Date(now).toISOString() };
 }
 
-export const getNavBadges = unstable_cache(compute, ["nav-badges-v1"], { revalidate: 300 });
+export const getNavBadges = unstable_cache(compute, ["nav-badges-v2"], { revalidate: 300 });

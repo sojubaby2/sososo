@@ -28,9 +28,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Flame, FileText, CalendarDays, TrendingUp, UserCheck } from "lucide-react";
 import { upcomingEconEvents, kstParts } from "../lib/econEvents";
 import { sortedBriefs, KIND_LABEL, briefDateText, briefPath } from "../lib/briefs"; // [2026-12-09] 직접 쓴 브리핑
+import { useBriefUnseen } from "../lib/briefSeen"; // [2026-12-10] 안 읽은 새 브리핑 표시
 import { summaryLine, summaryTone, summaryWeight } from "../lib/discSummary";
 import { groupByCompany } from "../lib/insiderView";
 import { themePath } from "../lib/themeSlug";
+import { SpotPanel, Count } from "./FxBits"; // [2026-12-12] 영상 속 부품(마우스 따라 빛나는 카드 · 올라가는 숫자)
 
 const HOUR = 60 * 60 * 1000;
 const KST = 9 * HOUR;
@@ -96,7 +98,7 @@ export function NewsHeatPanel({ items, activeTheme = null, onPick }) {
   const level = (c) => (c >= top * 0.75 ? 4 : c >= top * 0.5 ? 3 : c >= top * 0.25 ? 2 : 1);
   const diffText = (d) => (d === null ? "" : d > 0 ? `+${d}` : d < 0 ? `${d}` : "같음");
   return (
-    <section className="panel np-panel" aria-label="뉴스지도">
+    <SpotPanel className="np-panel" label="뉴스지도">
       <div className="np-head">
         <h2 className="np-title">
           <Flame size={13} className="np-ico" aria-hidden="true" /> 뉴스지도
@@ -120,13 +122,13 @@ export function NewsHeatPanel({ items, activeTheme = null, onPick }) {
           >
             <span className="np-tile-name">{r.theme}</span>
             <span className="np-tile-num">
-              <b className="mono">{r.count}</b>
+              <b className="mono"><Count value={r.count} /></b>
               <small>건{r.diff !== null ? ` · ${diffText(r.diff)}` : ""}</small>
             </span>
           </button>
         ))}
       </div>
-    </section>
+    </SpotPanel>
   );
 }
 
@@ -203,7 +205,7 @@ export function DisclosurePanel() {
   if (!rows.list.length) return null;
   const today = kstIso(Date.now());
   return (
-    <section className="panel np-panel" aria-label="주요 공시">
+    <SpotPanel className="np-panel" label="주요 공시">
       <div className="np-head">
         <h2 className="np-title">
           <FileText size={13} className="np-ico" aria-hidden="true" /> {rows.day === today ? "오늘 주요 공시" : `${mdText(rows.day)} 주요 공시`}
@@ -227,7 +229,7 @@ export function DisclosurePanel() {
           </li>
         ))}
       </ul>
-    </section>
+    </SpotPanel>
   );
 }
 
@@ -289,7 +291,7 @@ export function SchedulePanel() {
     return n <= 0 ? "오늘" : `D-${n}`;
   };
   return (
-    <section className="panel np-panel" aria-label="투자 일정">
+    <SpotPanel className="np-panel" label="투자 일정">
       <div className="np-head">
         <h2 className="np-title">
           <CalendarDays size={13} className="np-ico" aria-hidden="true" /> 앞으로 2주 투자 일정
@@ -327,7 +329,7 @@ export function SchedulePanel() {
           );
         })}
       </ul>
-    </section>
+    </SpotPanel>
   );
 }
 
@@ -338,21 +340,24 @@ export function SchedulePanel() {
 export function BriefCard() {
   const now = useNow(10 * 60000);
   const latest = sortedBriefs()[0];
+  // [2026-12-10] 재성님: "브리핑에 새 글 올라오면 표시 좀 나게 해" — 아직 안 읽은 글이면 NEW + 테두리 강조
+  const unseen = useBriefUnseen(latest?.slug);
   if (!latest) return null;
   const age = (Date.parse(`${kstIso(now)}T00:00:00Z`) - Date.parse(`${latest.date}T00:00:00Z`)) / 86400000;
   if (age > 3) return null;
   return (
-    <section className="panel np-panel np-brief" aria-label="최신 브리핑">
+    <SpotPanel className={`np-panel np-brief ${unseen && age <= 1 ? "is-new" : ""}`} label="최신 브리핑">
       <Link href={briefPath(latest)} className="np-brief-link">
         <span className="np-brief-top">
           <span className={`bf-kind ${latest.kind}`}>{KIND_LABEL[latest.kind]}</span>
           <span className="np-brief-date">{briefDateText(latest.date)}</span>
+          {unseen && age <= 1 && <span className="bf-new">NEW</span>}
         </span>
         <b className="np-brief-title">{latest.title}</b>
         <span className="np-brief-points">{latest.points[0]}</span>
         <span className="np-brief-more">브리핑 읽기 →</span>
       </Link>
-    </section>
+    </SpotPanel>
   );
 }
 
@@ -399,7 +404,7 @@ export function TrendPanel() {
   const rows = (t?.risers || []).slice(0, TREND_MAX);
   if (!rows.length) return null;
   return (
-    <section className="panel np-panel" aria-label="요즘 뜨는 테마">
+    <SpotPanel className="np-panel" label="요즘 뜨는 테마">
       <div className="np-head">
         <h2 className="np-title">
           <TrendingUp size={13} className="np-ico" aria-hidden="true" /> 요즘 뜨는 테마
@@ -430,7 +435,7 @@ export function TrendPanel() {
         ))}
       </ol>
       <SparkLegend days={(rows[0]?.spark || []).length} />
-    </section>
+    </SpotPanel>
   );
 }
 
@@ -447,7 +452,7 @@ export function InsiderPanel() {
   if (!data) return <section className="panel np-panel np-skel" aria-hidden="true" />;
   if (!rows.length) return null;
   return (
-    <section className="panel np-panel" aria-label="내부자 매매">
+    <SpotPanel className="np-panel" label="내부자 매매">
       <div className="np-head">
         <h2 className="np-title">
           <UserCheck size={13} className="np-ico" aria-hidden="true" /> 내부자 매수 종목
@@ -473,7 +478,7 @@ export function InsiderPanel() {
           </li>
         ))}
       </ul>
-    </section>
+    </SpotPanel>
   );
 }
 

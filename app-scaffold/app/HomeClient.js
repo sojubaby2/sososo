@@ -50,6 +50,7 @@ import { loadThemeMomentum } from "../lib/themeMomentumClient";
 // [2026-12-07] 시세 끄기 — 재성님: "시세 일단 다 빼고 그 자리 채워봐" (설명: lib/priceMode.js)
 //   SHOW_PRICES가 false인 동안 이 화면은 가격 자료를 받지 않고, 빈자리를 components/NoPricePanels.js의 칸으로 채웁니다.
 import { SHOW_PRICES } from "../lib/priceMode";
+import { SpotPanel, Shiny, Count } from "../components/FxBits"; // [2026-12-12] 영상 속 부품(React Bits · Magic UI)
 import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel, BriefCard } from "../components/NoPricePanels";
 import { showNote } from "../lib/appInstall"; // [2026-12-08] 화면 알림(휴대폰 포함)
 // [2026-10-27 추가] 휴대폰 전용 홈 탭(속보·시장·관심) — lib/mobileTab.js 설명 참고
@@ -430,7 +431,7 @@ function DeskPulse({ items, brief, worldIndices, activeTheme, onPickTheme }) {
           {hot ? (
             <>
               <button type="button" className="desk-pulse-hot" onClick={() => onPickTheme(hot.theme)} aria-pressed={activeTheme === hot.theme} title={`${hot.theme} 속보만 보기`}>
-                지금 속보가 가장 많은 테마는 <b>{hot.theme}</b>
+                지금 속보가 가장 많은 테마는 <b><Shiny color="#ffd166" shine="#fff8e6">{hot.theme}</Shiny></b>
                 {num(hot.avg) && <em className={tone(hot.avg)}> {pctText(hot.avg)}</em>}
               </button>
               <span className="desk-pulse-sub">
@@ -441,7 +442,7 @@ function DeskPulse({ items, brief, worldIndices, activeTheme, onPickTheme }) {
             d?.lead && (
               <span className="desk-pulse-hot">
                 {d.lead.before}
-                <b>{d.lead.highlight}</b>
+                <b><Shiny color="#ffd166" shine="#fff8e6">{d.lead.highlight}</Shiny></b>
                 {d.lead.after}
               </span>
             )
@@ -510,7 +511,7 @@ function SurgePanel({ items, onPick }) {
 
 function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemove }) {
   return (
-    <section className="panel watch-panel" aria-label="관심종목">
+    <SpotPanel className="watch-panel" label="관심종목">
       <div className="watch-panel-head">
         <span className="panel-label" style={{ margin: 0 }}>
           <Star size={12} fill="currentColor" className="watch-star-ico" /> 관심종목
@@ -552,7 +553,7 @@ function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemo
           })}
         </ul>
       )}
-    </section>
+    </SpotPanel>
   );
 }
 
@@ -1554,12 +1555,12 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                   {mTab === "watch" ? "관심종목 속보" : "실시간 주식 뉴스 · 속보"}
                 </h1>
                 <span className="stories-count">
-                  {filter ? `${visible.length}건 / 전체 ${items.length}건` : `${items.length}건`}
+                  {filter ? <><Count value={visible.length} />건 / 전체 <Count value={items.length} />건</> : <><Count value={items.length} />건</>}
                 </span>
                 {/* 예전 채팅방 맨 아래 "새 속보 받는 중" 점 세 개를 머리로 옮겼습니다 */}
                 <span className="nb-waiting" role="status" aria-label="새 속보를 기다리는 중">
                   <span className="nb-dots" aria-hidden="true"><i /><i /><i /></span>
-                  새 속보 받는 중
+                  <Shiny color="var(--ink-soft)" shine="var(--ink)" speed={2.6} delay={1.2}>새 속보 받는 중</Shiny>
                 </span>
                 {/* [2026-12-01] 거르기 단추 — 휴대폰 홈과 같은 세 가지(PC·태블릿에서만 보임) */}
                 <div className="feed-pills desk-only" role="tablist" aria-label="속보 거르기">

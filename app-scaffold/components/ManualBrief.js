@@ -7,6 +7,7 @@
 import Link from "next/link";
 import AdSlot from "./AdSlot";
 import { KIND_LABEL, briefDateText, briefPath, sortedBriefs, vixZone } from "../lib/briefs";
+import { BriefSeenMark, BriefNewTag } from "./BriefNew"; // [2026-12-10] 새 글 표시·읽음 기록
 import { themePath } from "../lib/themeSlug"; // [2026-12-09] 주목 테마 → 그 테마 종목 목록으로
 
 // [2026-12-09] 재성님: "장마감 브리핑을 보면 너무 글씨만 있어 표라던가 차트라던가 그런 것들을 추가하면 좋을 듯"
@@ -240,6 +241,7 @@ export function BriefArticle({ brief, withTitleLink = false }) {
     <article className="bf-article">
       <p className="bf-kicker">
         <span className={`bf-kind ${brief.kind}`}>{KIND_LABEL[brief.kind]}</span>
+        <BriefNewTag date={brief.date} />
         <time dateTime={brief.date}>{briefDateText(brief.date)}</time>
       </p>
       {withTitleLink ? (
@@ -305,6 +307,7 @@ export function BriefIndex() {
       ) : (
         <>
           <p className="bf-page-title">브리핑 · 장전과 장마감을 기사로 정리합니다</p>
+          <BriefSeenMark slug={latest.slug} />
           <BriefArticle brief={latest} />
           <AdSlot />
           {rest.length > 0 && (
@@ -315,6 +318,7 @@ export function BriefIndex() {
                   <li key={b.slug}>
                     <Link href={briefPath(b)}>
                       <span className={`bf-kind ${b.kind}`}>{KIND_LABEL[b.kind]}</span>
+                      <BriefNewTag date={b.date} />
                       <b>{b.title}</b>
                       <time dateTime={b.date}>{briefDateText(b.date)}</time>
                     </Link>
@@ -339,6 +343,7 @@ export function BriefPage({ brief }) {
       <Link href="/briefing" className="blog-back-link">
         ← 브리핑 목록으로
       </Link>
+      {i === 0 && <BriefSeenMark slug={brief.slug} />}
       <BriefArticle brief={brief} />
       <AdSlot />
       <nav className="bf-pager" aria-label="다른 브리핑">

@@ -4459,3 +4459,162 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 .legal-page .bf-view ul { margin: 0 0 4px; }
 .legal-page .bf-view li { margin-bottom: 4px; }
 .legal-page .bf-view-note { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid color-mix(in oklab, var(--amber-tint-ink) 22%, transparent); font-size: 12.5px; line-height: 1.6; color: var(--amber-tint-ink); }
+
+/* ── [2026-12-10] 새 브리핑 표시 — 재성님: "브리핑에 새 글 올라오면 표시 좀 나게 해" ── */
+.bf-new { display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.4; color: #fff; background: var(--up); white-space: nowrap; }
+.nav-newdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--up); flex: none; align-self: flex-start; margin-left: -2px; box-shadow: 0 0 0 2px var(--bg, transparent); animation: nm-newdot 1.6s ease-in-out 3; }
+@keyframes nm-newdot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
+@media (prefers-reduced-motion: reduce) { .nav-newdot { animation: none; } }
+.m-menu-item { position: relative; }
+.m-menu-item .nav-newdot { position: absolute; top: 8px; right: 22%; margin: 0; }
+.np-brief.is-new { border-color: color-mix(in oklab, var(--up) 55%, var(--border)); }
+.np-brief-top .bf-new { margin-left: auto; }
+.m-tab-ico .nav-newdot { position: absolute; top: -2px; right: -5px; margin: 0; }
+
+/* ══════════════════════════════════════════════════════════════════
+   [2026-12-12] 영상 속 부품 — 재성님: "내가 보내준 영상에서 쓸만한걸로 바꿔볼순없어?"
+   영상(감각적인 웹사이트 레퍼런스 10곳)에 나온 곳의 실제 부품을 홈 화면에 끼웠습니다.
+     · React Bits  Spotlight Card → 옆 칸 카드: 마우스를 따라 은은한 빛이 움직이고 테두리가 빛남
+     · React Bits  Shiny Text     → 맨 위 검은 띠의 뜨는 테마 이름, "새 속보 받는 중" 글자 위로 빛이 지나감
+     · React Bits  Count Up       → 속보 건수·뉴스지도 숫자가 바뀔 때 올라감
+     · Magic UI    Border Beam    → 맨 위 큰 속보 테두리를 따라 빛이 돎
+   부품 원본: components/reactbits · components/magicui / 연결: components/FxBits.js
+   여기는 그 부품들을 우리 카드 모양에 맞추는 값만 있습니다.
+   ══════════════════════════════════════════════════════════════════ */
+/* Spotlight Card를 우리 카드(.panel) 모양으로 — 부품 기본값(큰 여백·둥근 모서리·검은 바탕)을 우리 것으로 덮음 */
+.panel.nm-spot { padding: 14px 16px; border-radius: var(--r-lg); background-color: var(--surface); box-shadow: none; }
+.panel.np-brief.nm-spot { padding: 0; }
+.nm-spot > .spotlight-card__border { display: none; } /* 테두리는 우리 카드 것을 씀 */
+.nb-lead { position: relative; }
+/* 휴대폰에서는 빛 효과를 끔(손가락에는 마우스 올림이 없고, 가볍게 유지) */
+@media (max-width: 760px) {
+  .nm-spot > .spotlight-card__light, .nm-spot > .spotlight-card__grain, .nm-spot > .spotlight-card__edge { display: none; }
+  .nb-lead > .border-beam { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .border-beam { display: none; } }
+
+/* ══════════════════════════════════════════════════════════════════
+   [2026-12-12] PC 홈 디자인 다듬기 — "작은 부분이 고급스럽게 움직이는" 방향
+   재성님: (레퍼런스 사이트 영상을 보여주며) "이것들 이용해서 업그레이드 가능?" → "해봐 너가 알아서"
+     · 배치·메뉴·광고 자리는 그대로. 모양과 움직임만 손봄(이 묶음을 통째로 지우면 예전 모습으로 돌아갑니다).
+     · 이 묶음은 바탕 다듬기(카드 그림자·뉴스지도 칸·단추 눌림·목록 올림 효과)이고,
+       영상에 나온 곳의 실제 부품(React Bits · Magic UI)은 바로 아래 "영상 속 부품" 묶음 + components/FxBits.js 입니다.
+     · 3D·큰 전환 효과는 넣지 않음 — 속보가 늦게 뜨는 느낌, 휴대폰 버벅임, 광고 가림을 피하려고.
+     · PC·태블릿(761px 이상)만. 휴대폰 화면은 건드리지 않습니다.
+     · "움직임 줄이기"를 켠 기기에서는 움직임을 모두 끕니다.
+   ══════════════════════════════════════════════════════════════════ */
+
+@media (min-width: 761px) {
+  /* ── 1) 카드: 얇은 테두리 + 아주 옅은 그림자로 바탕에서 살짝 떠 보이게 ── */
+  .home-main .panel {
+    border-radius: 14px;
+    box-shadow: 0 1px 0 rgba(20, 20, 30, 0.02), 0 12px 28px -22px rgba(20, 20, 30, 0.22);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .home-main .home-left .panel:hover,
+  .home-main .home-right .panel:hover {
+    border-color: var(--border-strong);
+    box-shadow: 0 1px 0 rgba(20, 20, 30, 0.02), 0 16px 32px -22px rgba(20, 20, 30, 0.3);
+  }
+
+  /* 칸 제목: 아이콘을 작은 색 바탕 위에 올려 칸마다 같은 모양으로 */
+  .home-main .np-title { gap: 8px; }
+  .home-main .np-title .np-ico,
+  .home-main .watch-star-ico {
+    box-sizing: content-box; width: 13px; height: 13px; padding: 5px; border-radius: 8px;
+    background: var(--amber-tint); color: var(--amber);
+  }
+  .home-main .np-more { padding: 3px 8px; margin-right: -8px; border-radius: 999px; transition: background-color 0.15s ease, color 0.15s ease; }
+  .home-main .np-more:hover { background: var(--surface-2); color: var(--ink); }
+
+  /* 옆 칸의 줄: 올리면 제목 색이 바뀌고 살짝 밀림(밑줄 대신) */
+  .home-main a.np-row .np-row-body b { transition: color 0.15s ease; }
+  .home-main a.np-row:hover .np-row-body b { text-decoration: none; color: var(--amber-bright); }
+  .home-main a.np-row .np-row-body { transition: transform 0.18s var(--fx-ease, ease); }
+  .home-main a.np-row:hover .np-row-body { transform: translateX(2px); }
+
+  /* ── 2) 뉴스지도 칸: 둥글게, 진한 칸은 결이 있는 색으로, 숫자는 폭 고정 ── */
+  .home-main .np-heat { gap: 7px; }
+  .home-main .np-tile {
+    border-radius: 11px; padding: 9px 10px; min-height: 62px;
+    box-shadow: inset 0 0 0 1px rgba(22, 22, 26, 0.05);
+    transition: transform 0.18s var(--fx-ease, ease), box-shadow 0.18s ease, filter 0.18s ease;
+  }
+  .home-main .np-tile.lv4 {
+    background: linear-gradient(155deg, #d97a14 0%, #b9590a 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(90, 40, 0, 0.18);
+  }
+  .home-main .np-tile.lv3 { background: linear-gradient(155deg, #f6bf6f 0%, #efa94a 100%); }
+  .home-main .np-tile:hover { transform: translateY(-2px); filter: saturate(1.08); box-shadow: 0 10px 18px -12px rgba(120, 60, 0, 0.55), inset 0 0 0 1px rgba(22, 22, 26, 0.06); }
+  .home-main .np-tile:active { transform: translateY(0) scale(0.98); }
+  .home-main .np-tile-num b { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+  /* ── 3) 속보 칸 머리: 단추가 눌리는 느낌 ── */
+  .home-main .feed-pill,
+  .home-main .sound-toggle,
+  .home-main .clear-filter,
+  .home-main .nb-orig {
+    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .home-main .feed-pill:active,
+  .home-main .sound-toggle:active,
+  .home-main .clear-filter:active,
+  .home-main .nb-orig:active { transform: scale(0.96); }
+  .home-main .feed-pill.on { box-shadow: 0 6px 14px -8px rgba(22, 22, 26, 0.55); }
+  .home-main .feed-pill:not(.on):hover,
+  .home-main .sound-toggle:hover { background: var(--surface-2); border-color: var(--border-strong); color: var(--ink); }
+  .home-main .sound-toggle.on { border-color: color-mix(in srgb, var(--amber) 45%, var(--border)); background: var(--amber-tint); color: var(--amber-tint-ink); }
+  .home-main .nb-orig:hover { box-shadow: 0 8px 16px -10px rgba(22, 22, 26, 0.6); }
+  .home-main .feed-pill:focus-visible,
+  .home-main .sound-toggle:focus-visible,
+  .home-main .np-tile:focus-visible,
+  .home-main .nb-row:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  /* ── 4) 맨 위 큰 속보: 위쪽에 옅은 색이 번지고, 제목 줄바꿈을 고르게 ── */
+  .home-main .nb-lead {
+    position: relative; isolation: isolate;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--amber-tint) 60%, transparent) 0%, transparent 150px);
+  }
+  .home-main .nb-lead-title { text-wrap: balance; letter-spacing: -0.03em; }
+  .home-main .nb-lead-sum { text-wrap: pretty; }
+  /* 큰 속보의 관련 종목 단추 */
+  .home-main .nb-chips .chip { transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
+  .home-main .nb-chips .chip:hover { transform: translateY(-1px); box-shadow: 0 8px 14px -12px rgba(120, 60, 0, 0.6); }
+  .home-main .nb-chips .chip:active { transform: translateY(0) scale(0.97); }
+
+  /* ── 5) 한 줄 속보 목록: 올리면 왼쪽에 색 띠가 자라고 화살표가 밀림 ── */
+  .home-main .nb-row { position: relative; transition: background-color 0.14s ease; }
+  .home-main .nb-row::before {
+    content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--amber); transform: scaleY(0); transform-origin: center; transition: transform 0.2s var(--fx-ease, ease);
+  }
+  .home-main .nb-row:hover::before,
+  .home-main .nb-tape > li.open .nb-row::before { transform: scaleY(1); }
+  .home-main .nb-row:hover .nb-head-text { color: var(--amber-bright); }
+  .home-main .nb-head-text { transition: color 0.14s ease; }
+  .home-main .nb-tape > li:not(.open) .nb-row:hover .nb-chev { transform: translateX(3px); color: var(--amber); }
+  .home-main .nb-time { font-variant-numeric: tabular-nums; }
+
+  /* ── 6) 맨 위 검은 띠: 옅은 결 + 아래 색 줄 + (뜨는 테마 이름 위로 지나가는 빛은 아래 "영상 속 부품"의 Shiny Text) ── */
+  .desk-pulse {
+    background:
+      radial-gradient(120% 220% at 0% 0%, rgba(214, 43, 47, 0.2) 0%, transparent 46%),
+      radial-gradient(90% 200% at 100% 100%, rgba(150, 86, 6, 0.22) 0%, transparent 52%),
+      #17171a;
+    position: relative;
+  }
+  .desk-pulse::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 138, 147, 0.75) 22%, rgba(255, 209, 102, 0.75) 60%, transparent);
+  }
+}
+
+/* 어두운 화면: 그림자는 거의 안 보이므로 줄이고, 큰 속보 위쪽 번짐은 더 옅게 */
+@media (min-width: 761px) {
+  [data-theme="dark"] .home-main .panel { box-shadow: none; }
+  [data-theme="dark"] .home-main .nb-lead { background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 9%, transparent) 0%, transparent 150px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-main .np-tile, .home-main .nb-chips .chip, .home-main .feed-pill, .home-main .sound-toggle, .home-main a.np-row .np-row-body, .home-main .nb-row::before { transition: none; }
+}

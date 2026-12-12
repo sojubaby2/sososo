@@ -44,6 +44,7 @@ import { ChevronRight, AlertTriangle, ShieldAlert, ExternalLink } from "lucide-r
 import StockChip from "./StockChip";
 import LivePct from "./LivePct"; // [2026-11-04] 등락률 칸을 부드럽게
 import { openStockChart } from "../lib/openStockChart";
+import { LeadBeam } from "./FxBits"; // [2026-12-12] 영상 속 부품(Magic UI 테두리 빛)
 
 const FRESH_MINUTES = 15; // 이 시간 안에 들어온 속보에 빨간 "속보" 딱지 + 시각 빨강
 const CRAWL_COUNT = 6; // 자막 띠에 흘릴 최근 속보 개수
@@ -245,6 +246,8 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
 
       {/* ── 헤드라인: 가장 최근 1건 ── */}
       <article className={`nb-lead ${isFresh(leadM) ? "is-fresh" : ""} ${isNew(lead) ? "nb-arrive" : ""}`}>
+        {/* [2026-12-12] 테두리를 따라 도는 빛(Magic UI · Border Beam) — PC에서만 보임 */}
+        <LeadBeam />
         <div className="nb-lead-main">
           <div className="nb-meta">
             {isFresh(leadM) && <BreakingBadge />}

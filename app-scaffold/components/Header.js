@@ -45,6 +45,7 @@ import ThemeToggle from "./ThemeToggle";
 // [2026-10-29 추가] 종목 검색 단추(돋보기) — 누르면 검색 창(components/StockSearch.js)
 import { openStockSearch } from "../lib/openStockSearch";
 import { MENU, isMenuActive } from "../lib/siteMenu";
+import { NavNewDot } from "./BriefNew"; // [2026-12-10] 안 읽은 새 브리핑 빨간 점
 // [2026-10-29] 재성님: "이 메뉴들이 눈에 너무 안띄어" → 메뉴마다 작은 그림 + 알약 모양 + 꼬리표(lib/siteMenu.js의 live·badge)
 //   그림은 휴대폰 "전체" 창(components/MobileTabBar.js)과 같은 것. 좁은 PC 화면(1280px 아래)에서는 그림을 숨겨 한 줄에 들어가게(globals.css)
 import { Zap, CandlestickChart, Layers, Ticket, CalendarDays, BarChart3, LineChart, BookOpen, LayoutGrid, Sunrise, Search, Target, CalendarCheck, UserCheck, CalendarClock } from "lucide-react";
@@ -85,7 +86,9 @@ function NavInner({ m, badge }) {
       <Icon className="nav-ico" size={16} strokeWidth={2} aria-hidden="true" />
       <span>{m.pc || m.label}</span>
       {m.live && <span className="nav-live" aria-label="실시간" />}
-      {badge ? (
+      {/* [2026-12-10] 재성님: "브리핑에 새 글 올라오면 표시 좀 나게 해" — 화면이 좁아 글자 표시가 숨는 크기에서도 점은 보임 */}
+      {m.href === "/briefing" && badge?.slug && <NavNewDot slug={badge.slug} />}
+      {badge && badge.text ? (
         <span className={`nav-badge ${badge.hot ? "" : "soft"}`} title={badge.title || undefined}>
           {badge.text}
         </span>
