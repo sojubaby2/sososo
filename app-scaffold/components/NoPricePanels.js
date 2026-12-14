@@ -143,6 +143,110 @@ export function NewsHeatPanel({ items, activeTheme = null, onPick }) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// 1-2) 지금 뉴스 많은 종목 — 뉴스지도 자리에 대신 들어간 칸
+//   [2026-12-14] 재성님: "뉴스지도 대신 넣을 만한 거 추천해봐" → "1번 해봐"(지금 뉴스 많은 종목)
+//   테마 대신 "종목"으로: 최근 3시간 속보에 가장 많이 나온 종목 순위와 그 종목의 가장 최근 제목 한 줄.
+//   누르면 속보 목록이 그 종목 것만 남고(한 번 더 누르면 풀림), 오른쪽 › 는 종목 화면으로 갑니다.
+//   주가·등락률은 쓰지 않습니다(시세를 끈 상태). 이미 홈 화면이 들고 있는 속보만 세므로 추가 비용이 없습니다.
+//   속보가 뜸한 시간(밤·주말)에는 오늘 → 최근 24시간 → 최근 3일로 넓혀 칸이 비지 않게 합니다.
+//   뉴스지도(NewsHeatPanel)는 지우지 않고 남겨 두었습니다 — 되돌리려면 홈 화면에서 이 칸 대신 그 칸을 부르면 됩니다.
+// ─────────────────────────────────────────────────────────────
+const HOT_MAX = 7;
+
+export function hotStockRows(items, now) {
+  const tsOf = (n) => Date.parse(n?.ts || "");
+  const count = (from) => {
+    const m = new Map();
+    for (const n of items || []) {
+      const t = tsOf(n);
+      if (!Number.isFinite(t) || t < from || t > now + 60000) continue;
+      const seen = new Set();
+      for (const s of n.stocks || []) {
+        // "시장 추정"으로만 엮인 종목은 세지 않음(기사에 직접 나온 종목만)
+        if (!s?.name || s.confidence === "rumor" || seen.has(s.name)) continue;
+        seen.add(s.name);
+        const row = m.get(s.name) || { name: s.name, code: s.code || "", count: 0, lastTs: 0, lastTitle: "" };
+        row.count++;
+        if (!row.code && s.code) row.code = s.code;
+        if (t > row.lastTs) {
+          row.lastTs = t;
+          row.lastTitle = n.headline || n.title || "";
+        }
+        m.set(s.name, row);
+      }
+    }
+    return [...m.values()].sort((a, b) => b.count - a.count || b.lastTs - a.lastTs);
+  };
+  const today0 = Date.parse(`${kstIso(now)}T00:00:00+09:00`);
+  const steps = [
+    [now - 3 * HOUR, "최근 3시간", 4],
+    [today0, "오늘", 3],
+    [now - 24 * HOUR, "최근 24시간", 1],
+    [now - 72 * HOUR, "최근 3일", 1],
+  ];
+  for (const [from, scope, need] of steps) {
+    const rows = count(from);
+    if (rows.length >= need) return { scope, rows: rows.slice(0, HOT_MAX) };
+  }
+  return { scope: "오늘", rows: [] };
+}
+
+const agoText = (ts, now) => {
+  const m = Math.max(0, Math.round((now - ts) / 60000));
+  if (m < 1) return "방금";
+  if (m < 60) return `${m}분 전`;
+  if (m < 60 * 24) return `${Math.floor(m / 60)}시간 전`;
+  return `${Math.floor(m / 1440)}일 전`;
+};
+
+export function HotStocksPanel({ items, activeStock = null, onPick }) {
+  const now = useNow();
+  const hot = useMemo(() => hotStockRows(items, now), [items, now]);
+  if (!hot.rows.length) return null;
+  const top = hot.rows[0].count || 1;
+  return (
+    <SpotPanel className="np-panel" label="지금 뉴스 많은 종목">
+      <div className="np-head">
+        <h2 className="np-title">
+          <Flame size={13} className="np-ico" aria-hidden="true" /> 지금 뉴스 많은 종목
+        </h2>
+        <span className="np-more np-more-plain">{hot.scope}</span>
+      </div>
+      <p className="np-sub">속보에 많이 나온 순서 · 누르면 그 종목 속보만 보여요</p>
+      <ol className="np-list np-hot">
+        {hot.rows.map((r, i) => (
+          <li key={r.name} className={activeStock === r.name ? "on" : ""}>
+            <button type="button" className="np-hot-row" aria-pressed={activeStock === r.name} onClick={() => onPick && onPick(r.name)} title={`${r.name} 속보만 보기`}>
+              <span className="np-rank mono">{i + 1}</span>
+              <span className="np-hot-body">
+                <span className="np-hot-top">
+                  <b>{r.name}</b>
+                  <span className="np-hot-count mono">
+                    <Count value={r.count} />건
+                  </span>
+                </span>
+                <span className="np-hot-bar" aria-hidden="true">
+                  <i style={{ width: `${Math.max(8, Math.round((r.count / top) * 100))}%` }} />
+                </span>
+                <span className="np-hot-title">
+                  {r.lastTitle}
+                  <em> · {agoText(r.lastTs, now)}</em>
+                </span>
+              </span>
+            </button>
+            {r.code && (
+              <Link href={`/stock/${r.code}`} className="np-hot-go" aria-label={`${r.name} 종목 화면으로`} title={`${r.name} 종목 화면`}>
+                ›
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </SpotPanel>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
 // 공시·공모주 자료 받기(두 칸이 같이 씀 — 한 번만 받음)
 // ─────────────────────────────────────────────────────────────
 let sharedPromise = null;
@@ -557,12 +661,13 @@ export function TvTicker() {
 // ─────────────────────────────────────────────────────────────
 // 휴대폰 "시장" 탭 — 가격 카드(지수·히트맵·수급·급등락·대표주) 대신 위 칸들을 차례로
 // ─────────────────────────────────────────────────────────────
-export function MobileNoPrice({ items, activeTheme, onPickTheme, ad = null }) {
+export function MobileNoPrice({ items, activeTheme, onPickTheme, activeStock = null, onPickStock, ad = null }) {
   return (
     <div className="np-mobile">
       <TvTicker />
       <BriefCard />
-      <NewsHeatPanel items={items} activeTheme={activeTheme} onPick={onPickTheme} />
+      {/* [2026-12-14] 재성님: 뉴스지도 대신 "지금 뉴스 많은 종목" */}
+      <HotStocksPanel items={items} activeStock={activeStock} onPick={onPickStock} />
       <TrendPanel />
       <DisclosurePanel />
       {ad && <div className="mi-ad">{ad}</div>}

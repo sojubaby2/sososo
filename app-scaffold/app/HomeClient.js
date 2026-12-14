@@ -51,7 +51,7 @@ import { loadThemeMomentum } from "../lib/themeMomentumClient";
 //   SHOW_PRICES가 false인 동안 이 화면은 가격 자료를 받지 않고, 빈자리를 components/NoPricePanels.js의 칸으로 채웁니다.
 import { SHOW_PRICES } from "../lib/priceMode";
 import { SpotPanel, Shiny, Count } from "../components/FxBits"; // [2026-12-12] 영상 속 부품(React Bits · Magic UI)
-import { NewsHeatPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel, BriefCard } from "../components/NoPricePanels";
+import { HotStocksPanel, DisclosurePanel, SchedulePanel, TvTicker, MobileNoPrice, TrendPanel, InsiderPanel, BriefCard } from "../components/NoPricePanels";
 import { showNote } from "../lib/appInstall"; // [2026-12-08] 화면 알림(휴대폰 포함)
 // [2026-10-27 추가] 휴대폰 전용 홈 탭(속보·시장·관심) — lib/mobileTab.js 설명 참고
 import {
@@ -1468,6 +1468,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             items={items}
             activeTheme={filter?.kind === "theme" ? filter.value : null}
             onPickTheme={(t) => filterAndShow("theme", t)}
+            activeStock={filter?.kind === "stock" ? filter.value : null}
+            onPickStock={(name) => filterAndShow("stock", name)}
             ad={<AdSlot kind="inFeed" className="ad-in-feed" />}
           />
         )}
@@ -1511,7 +1513,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             ) : (
               <>
                 <div className="desk-only">
-                  <NewsHeatPanel items={items} activeTheme={filter?.kind === "theme" ? filter.value : null} onPick={(t) => toggleFilter("theme", t)} />
+                  {/* [2026-12-14] 재성님: "뉴스지도 대신 넣을 만한 거" → 1번 "지금 뉴스 많은 종목" */}
+                  <HotStocksPanel items={items} activeStock={filter?.kind === "stock" ? filter.value : null} onPick={(name) => toggleFilter("stock", name)} />
                 </div>
                 <div className="desk-only home-side-ad">
                   <AdSlot kind="display" />

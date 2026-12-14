@@ -4618,3 +4618,26 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .home-main .np-tile, .home-main .nb-chips .chip, .home-main .feed-pill, .home-main .sound-toggle, .home-main a.np-row .np-row-body, .home-main .nb-row::before { transition: none; }
 }
+
+/* ── [2026-12-14] 지금 뉴스 많은 종목(뉴스지도 자리) — 재성님: "1번 해봐" ── */
+.np-more-plain { cursor: default; }
+.np-hot li { display: flex; align-items: stretch; gap: 2px; }
+.np-hot-row { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 9px; padding: 9px 0; background: none; border: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.np-hot-row .np-rank { padding-top: 1px; }
+.np-hot li:nth-child(-n+3) .np-rank { color: var(--amber); }
+.np-hot-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.np-hot-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.np-hot-top b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-hot-count { flex-shrink: 0; font-size: 12.5px; font-weight: 700; color: var(--amber); }
+.np-hot-bar { display: block; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.np-hot-bar i { display: block; height: 100%; border-radius: 2px; background: var(--amber); transition: width 0.4s ease; }
+.np-hot-title { font-size: 12px; line-height: 1.4; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-hot-title em { font-style: normal; color: var(--ink-soft); }
+.np-hot-row:hover .np-hot-top b { text-decoration: underline; }
+.np-hot li.on { background: color-mix(in oklab, var(--amber) 9%, transparent); border-radius: 8px; }
+.np-hot li.on .np-hot-row { padding-left: 6px; }
+.np-hot-go { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 26px; color: var(--ink-soft); font-size: 18px; text-decoration: none; border-radius: 6px; }
+.np-hot-go:hover { color: var(--ink); background: var(--border); }
+.np-mobile .np-hot-row { padding: 11px 0; }
+.np-mobile .np-hot-go { width: 34px; }
+@media (prefers-reduced-motion: reduce) { .np-hot-bar i { transition: none; } }
