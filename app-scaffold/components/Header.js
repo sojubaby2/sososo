@@ -86,6 +86,8 @@ function NavInner({ m, badge }) {
       <Icon className="nav-ico" size={16} strokeWidth={2} aria-hidden="true" />
       <span>{m.pc || m.label}</span>
       {m.live && <span className="nav-live" aria-label="실시간" />}
+      {/* [2026-12-15] 재성님: "관련주·테마주 모음 메뉴 옆에 HOT 표시 붙여줘" — lib/siteMenu.js 에서 hot: true 인 메뉴에 붙음(화면이 좁아도 숨기지 않음) */}
+      {m.hot && <span className="nav-hot">HOT</span>}
       {/* [2026-12-10] 재성님: "브리핑에 새 글 올라오면 표시 좀 나게 해" — 화면이 좁아 글자 표시가 숨는 크기에서도 점은 보임 */}
       {m.href === "/briefing" && badge?.slug && <NavNewDot slug={badge.slug} />}
       {badge && badge.text ? (

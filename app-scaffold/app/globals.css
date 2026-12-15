@@ -4641,3 +4641,7 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 .np-mobile .np-hot-row { padding: 11px 0; }
 .np-mobile .np-hot-go { width: 34px; }
 @media (prefers-reduced-motion: reduce) { .np-hot-bar i { transition: none; } }
+
+/* ── [2026-12-15] 메뉴 옆 HOT 딱지 — 재성님: "관련주·테마주 모음 메뉴 옆에 HOT 표시 붙여줘" ── */
+.nav-hot { display: inline-block; flex-shrink: 0; font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.5; color: #fff; background: var(--up); border-radius: 5px; padding: 0 5px; }
+.m-menu-item .nav-hot { position: absolute; top: 6px; right: 12%; font-size: 9px; padding: 0 4px; }

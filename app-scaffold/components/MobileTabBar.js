@@ -169,6 +169,8 @@ export default function MobileTabBar() {
                     <Icon size={22} strokeWidth={1.9} />
                   </span>
                   <span className="m-menu-lb">{m.short || m.label}</span>
+                  {/* [2026-12-15] 재성님: 관련주·테마주 모음에 HOT 표시 */}
+                  {m.hot && <span className="nav-hot">HOT</span>}
                   {/* [2026-12-10] 안 읽은 새 브리핑이 있으면 빨간 점 */}
                   {m.href === "/briefing" && briefSlug && <NavNewDot slug={briefSlug} />}
                 </>
