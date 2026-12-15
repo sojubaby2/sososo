@@ -25,6 +25,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { themePath } from "../../lib/themeSlug";
 import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
+import { THEMES_FAQ } from "../../lib/themesFaq"; // [2026-12-15] 자주 묻는 질문(검색엔진용 자료와 같은 글)
 import ThemeTrendBoard from "../../components/ThemeTrendBoard"; // [2026-12-07] 요즘 뜨는 테마 순위(우리 속보로 만든 순위)
 import { extractThemes } from "../../lib/todayBrief"; // 속보 한 건이 어느 테마인지(홈과 같은 규칙)
 import { loadUsThemes, usThemesForKorean } from "../../lib/usThemesClient";
@@ -76,7 +77,13 @@ const aboutPStyle = { margin: "0 0 12px" };
 function AboutThemesSection() {
   return (
     <section style={aboutSectionStyle}>
-      <h2 style={aboutH2Style}>테마별 종목정리는 무엇인가요</h2>
+      {/* [2026-12-15] 재성님: 네이버 "관련주 모음" "테마주 모음" 검색 대비 — 그 말로 찾아온 사람이 바로 알아보게 제목과 첫 문단을 맞춤 */}
+      <h2 style={aboutH2Style}>관련주 모음 · 테마주 모음은 무엇인가요</h2>
+      <p style={aboutPStyle}>
+        뉴스에 어떤 재료가 나왔을 때 &ldquo;그래서 관련주가 뭐지?&rdquo;를 매번 찾아보지 않아도 되도록, 테마 {THEMES.length}개와
+        거기에 묶인 종목을 한곳에 모아 둔 페이지입니다. 테마 이름이나 종목 이름으로 검색하면 관련주 목록이 바로 나오고,
+        테마를 누르면 그 테마에 오늘 어떤 속보가 나왔는지도 함께 볼 수 있습니다.
+      </p>
       <p style={aboutPStyle}>
         증시에서 테마란 같은 재료에 함께 움직이는 종목들의 묶음을 말합니다. 반도체 장비, 2차전지 소재, 비만
         치료제처럼 사업 내용이 겹치는 경우가 대부분이고, 특정 사건이나 정책에 함께 노출되는 경우도 있습니다.
@@ -108,6 +115,14 @@ function AboutThemesSection() {
         매우 작은 회사도 함께 묶여 있습니다. 종목을 보실 때는 그 회사의 사업보고서에서 해당 사업의 실제 비중을
         확인하시는 편이 안전합니다.
       </p>
+      <h3 style={aboutH3Style}>자주 묻는 질문</h3>
+      {THEMES_FAQ.slice(0, 5).map(([q, a]) => (
+        <p key={q} style={aboutPStyle}>
+          <strong style={{ color: "var(--ink)" }}>{q}</strong>
+          <br />
+          {a}
+        </p>
+      ))}
       <h3 style={aboutH3Style}>투자 추천이 아닙니다</h3>
       <p style={aboutPStyle}>
         이 표는 종목을 추천하거나 매수·매도를 권유하지 않습니다. 테마 구성{SHOW_PRICES ? "과 과거 등락률" : "과 오늘 나온 속보"}을 정리해 보여주는
@@ -425,6 +440,11 @@ export default function ThemesClient() {
     <div>
       <Header />
       <main className="container-wide" style={{ paddingTop: 32, paddingBottom: 32 }}>
+        {/* [2026-12-15] 이 화면에는 큰 제목(h1)이 없었음 — 검색엔진이 "이 페이지가 무엇인지" 읽는 가장 중요한 한 줄이라 추가 */}
+        <h1 style={{ fontSize: 22, fontWeight: 800, margin: "0 0 6px", color: "var(--ink)", letterSpacing: "-0.01em" }}>관련주 모음 · 테마주 모음</h1>
+        <p style={{ fontSize: 13.5, color: "var(--ink-muted)", margin: "0 0 18px", lineHeight: 1.6 }}>
+          테마 {THEMES.length}개에 묶인 관련주를 한곳에 모았습니다. 테마나 종목 이름으로 찾아보세요.
+        </p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
           <div className="search-box" style={{ marginBottom: 0 }}>
             <Search size={16} />

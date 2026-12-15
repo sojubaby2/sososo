@@ -58,7 +58,7 @@ const NAV_JSONLD = {
   itemListElement: [
     ["실시간 뉴스 속보", "/"],
     ["장전 브리핑", "/briefing"],
-    ["테마별 종목정리", "/themes"],
+    ["관련주·테마주 모음", "/themes"],
     ["종목 분석기", "/analyzer"],
     ["공모주", "/ipo"],
     ["차트 가이드", "/guide"],

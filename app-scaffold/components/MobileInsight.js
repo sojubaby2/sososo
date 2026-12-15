@@ -367,7 +367,7 @@ function HeatCard() {
       id="mi-heat"
       title="테마 히트맵"
       sub={day ? `${day} 종가 기준` : ""}
-      more={{ href: "/themes", label: "테마별 종목 전체 보기" }}
+      more={{ href: "/themes", label: "관련주·테마주 모음 전체 보기" }}
     >
       <Seg value={range} onChange={setRange} options={[["1D", "하루"], ["1W", "1주일"], ["1M", "1개월"]]} />
       <div className="mi-heat" style={{ aspectRatio: `${HEAT_W} / ${HEAT_H}` }}>
@@ -543,7 +543,7 @@ function MoversCard() {
 // ── ⑧ 바로가기 ──────────────────────────────────────────────
 const LINKS = [
   { href: "/market", label: "장 마감 브리핑", Icon: BarChart3 },
-  { href: "/themes", label: "테마별 종목", Icon: Layers },
+  { href: "/themes", label: "테마주 모음", Icon: Layers },
   { href: "/patterns", label: "패턴 검색", Icon: Activity },
   { href: "/ipo", label: "공모주 일정", Icon: Ticket },
   { href: "/disclosure", label: "공시 일정", Icon: FileText },

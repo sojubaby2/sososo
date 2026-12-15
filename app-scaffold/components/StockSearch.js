@@ -254,7 +254,7 @@ export default function StockSearch() {
         {(themeFirst ? themes.slice(0, 3) : themes).map((t) => (
           <Link key={t} href={`/themes?theme=${encodeURIComponent(t)}`} className="ss-item ss-theme" onClick={close}>
             <Layers size={15} /> <b>{t}</b>
-            <span className="ss-item-th">테마별 종목정리로 →</span>
+            <span className="ss-item-th">관련주·테마주 모음으로 →</span>
           </Link>
         ))}
       </>

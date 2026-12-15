@@ -140,7 +140,7 @@ export default async function StockPage({ params }) {
       <main className="stock-page">
         <StockLiveProvider code={code} market={market} label={label} initialCandles={candles}>
         <nav className="stock-crumb" aria-label="위치">
-          <Link href="/">홈</Link> › <Link href="/themes">테마별 종목정리</Link> › <span>{label}</span>
+          <Link href="/">홈</Link> › <Link href="/themes">관련주·테마주 모음</Link> › <span>{label}</span>
         </nav>
 
         <header className="stock-head">

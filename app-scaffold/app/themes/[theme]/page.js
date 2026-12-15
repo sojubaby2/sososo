@@ -239,7 +239,7 @@ export default async function ThemeDetailPage({ params }) {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "뉴스매매", item: SITE_URL },
-        { "@type": "ListItem", position: 2, name: "테마별 종목정리", item: `${SITE_URL}/themes` },
+        { "@type": "ListItem", position: 2, name: "관련주·테마주 모음", item: `${SITE_URL}/themes` },
         { "@type": "ListItem", position: 3, name: `${kw} 관련주`, item: pageUrl },
       ],
     },
@@ -272,7 +272,7 @@ export default async function ThemeDetailPage({ params }) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
         <nav className="stock-crumb" aria-label="위치">
-          <Link href="/">홈</Link> › <Link href="/themes">테마별 종목정리</Link> › <span>{theme}</span>
+          <Link href="/">홈</Link> › <Link href="/themes">관련주·테마주 모음</Link> › <span>{theme}</span>
         </nav>
 
         <header className="stock-head">

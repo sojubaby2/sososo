@@ -40,7 +40,8 @@ const ALL_MENU = [
   { href: "/briefing", label: SHOW_PRICES ? "장전 브리핑" : "브리핑", short: SHOW_PRICES ? "장전 브리핑" : "브리핑", icon: "sunrise" },
   { href: "/market", label: "장 마감 브리핑", short: "장 마감 브리핑", icon: "bars" },
   // [2026-11-30] 재성님: 네이버 검색 결과 아래 메뉴에 "테마별종목정리"로 나오게 → 이름을 다시 "테마별 종목정리"로(긴 이름은 네이버가 안 골라 줌)
-  { href: "/themes", label: "테마별 종목정리", short: "테마별 종목", icon: "layers", vignette: true },
+  // [2026-12-15] 이름 변경: "테마별 종목정리" → "관련주·테마주 모음" — 재성님: 네이버 "관련주 모음" "테마주 모음" 검색에 뜨게
+  { href: "/themes", label: "관련주·테마주 모음", short: "테마주 모음", icon: "layers", vignette: true },
   { href: "/patterns", label: "패턴검색", short: "패턴검색", icon: "candle" },
   // [2026-11-14 추가] 내 종목 분석기(app/analyzer) — 종목 + 내 평단가 → 손절·익절·물타기 기준
   { href: "/analyzer", label: "종목 분석기", short: "종목 분석기", icon: "target" },

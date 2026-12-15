@@ -823,12 +823,12 @@ function AboutSiteSection() {
         {SHOW_PRICES ? (
           <>
             <Link href="/patterns">패턴검색</Link>은 국내 상장 종목의 최근 시세 흐름을 차트 패턴과 대조해 비슷한
-            모양이 나타난 종목을 모아 보여줍니다. <Link href="/themes">테마별 종목정리</Link>는 테마마다 어떤 종목이
+            모양이 나타난 종목을 모아 보여줍니다. <Link href="/themes">관련주·테마주 모음</Link>는 테마마다 어떤 종목이
             묶여 있는지와 기간별 등락률을 정리한 표입니다.{" "}
           </>
         ) : (
           <>
-            <Link href="/themes">테마별 종목정리</Link>는 테마마다 어떤 종목이 묶여 있는지와 오늘 그 테마에 속보가
+            <Link href="/themes">관련주·테마주 모음</Link>는 테마마다 어떤 종목이 묶여 있는지와 오늘 그 테마에 속보가
             얼마나 나왔는지를 정리한 표입니다. <Link href="/disclosure">공시 일정</Link>과{" "}
             <Link href="/earnings">실적 캘린더</Link>, <Link href="/ipo">공모주</Link>는 금융감독원 전자공시를 바탕으로
             그날의 주요 공시와 앞으로의 일정을 보여줍니다.{" "}
