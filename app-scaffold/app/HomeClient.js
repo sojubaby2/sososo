@@ -431,7 +431,7 @@ function DeskPulse({ items, brief, worldIndices, activeTheme, onPickTheme }) {
           {hot ? (
             <>
               <button type="button" className="desk-pulse-hot" onClick={() => onPickTheme(hot.theme)} aria-pressed={activeTheme === hot.theme} title={`${hot.theme} 속보만 보기`}>
-                지금 속보가 가장 많은 테마는 <b><Shiny color="#ffd166" shine="#fff8e6">{hot.theme}</Shiny></b>
+                지금 속보가 가장 많은 테마는 <b>{hot.theme}</b>{/* [2026-12-17] 검은 띠 → 밝은 한 줄. 노란 반짝임 글자는 흰 바탕에서 안 읽혀 뺌 */}
                 {num(hot.avg) && <em className={tone(hot.avg)}> {pctText(hot.avg)}</em>}
               </button>
               <span className="desk-pulse-sub">
@@ -442,7 +442,7 @@ function DeskPulse({ items, brief, worldIndices, activeTheme, onPickTheme }) {
             d?.lead && (
               <span className="desk-pulse-hot">
                 {d.lead.before}
-                <b><Shiny color="#ffd166" shine="#fff8e6">{d.lead.highlight}</Shiny></b>
+                <b>{d.lead.highlight}</b>
                 {d.lead.after}
               </span>
             )

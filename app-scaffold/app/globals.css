@@ -4645,3 +4645,65 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 /* ── [2026-12-15] 메뉴 옆 HOT 딱지 — 재성님: "관련주·테마주 모음 메뉴 옆에 HOT 표시 붙여줘" ── */
 .nav-hot { display: inline-block; flex-shrink: 0; font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.5; color: #fff; background: var(--up); border-radius: 5px; padding: 0 5px; }
 .m-menu-item .nav-hot { position: absolute; top: 6px; right: 12%; font-size: 9px; padding: 0 4px; }
+
+/* ══════════════════════════════════════════════════════════════════════════════════
+   [2026-12-17] 디자인 다듬기(언슬롭 시안) — 재성님: "1, 2, 3, 5, 6, 7 진행"
+   시안: 12월 17일에 보여 드린 "뉴스매매 홈 개선 시안". 4번(속보 빨간 딱지 줄이기)과 8번(뜨는 테마의 작은 막대 그림 빼기)은 하지 않았습니다.
+   ★ 전부 이 묶음 안에만 있습니다. 예전 모습으로 되돌리려면 이 묶음만 통째로 지우면 됩니다
+     (같이 바뀐 파일: app/HomeClient.js 의 검은 띠 글자, components/NoPricePanels.js 의 브리핑 칸 숫자).
+   ══════════════════════════════════════════════════════════════════════════════════ */
+
+/* 1) 강조색을 하나로 — 호박색·빨강·검정이 함께 눈을 끌어 어디가 중요한지 흩어졌습니다.
+      호박색 자리를 먹색(밝은 화면)·밝은 회색(어두운 화면)으로 바꾸고, 빨강은 "지금 막 들어온 것"과 오른 숫자에만 남깁니다.
+      색 이름(--amber)은 사이트 곳곳에서 쓰고 있어 이름은 그대로 두고 값만 바꿉니다. 차트 가이드의 어두운 무대(.demo-stage)는 자기 색을 따로 가져 그대로입니다. */
+:root[data-theme="light"] { --amber: #16161a; --amber-bright: #000000; --amber-tint: #eeeeea; --amber-tint-ink: #16161a; }
+:root:not([data-theme="light"]) { --amber: #ededed; --amber-bright: #ffffff; --amber-tint: #26262a; --amber-tint-ink: #ededed; }
+.site-header .nav-btn.active { box-shadow: none; }
+.site-header .nav-btn .nav-ico { color: var(--ink-soft); }
+/* 메뉴 옆 딱지: 빨간 바탕을 빼고 글자만(HOT은 빨간 글씨, 장전·청약 같은 안내는 회색 글씨) */
+.site-header .nav-badge, .site-header .nav-btn .nav-badge { background: none; color: var(--ink-soft); padding: 0; font-size: 11.5px; font-weight: 500; letter-spacing: 0; }
+.nav-hot { background: none; color: var(--up); padding: 0; font-size: 11px; font-weight: 700; }
+.m-menu-item .nav-hot { background: var(--up); color: #fff; padding: 0 4px; font-size: 9px; }
+/* 종목 순위 막대: 1위만 빨강, 나머지는 회색 */
+.np-hot-bar i { background: color-mix(in oklab, var(--ink) 26%, transparent); }
+.np-hot li:first-child .np-hot-bar i { background: var(--up); }
+.np-hot-count { color: var(--ink-muted); font-weight: 500; }
+.np-hot li:nth-child(-n+3) .np-rank, .np-trend li:nth-child(-n+3) .np-rank { color: var(--ink-soft); }
+.np-hot li.on { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+/* 종목 옆 "속보 3" 건수: 색 상자 대신 조용한 작은 글씨 */
+.lp.lp-news { background: none; color: var(--ink-soft); font-weight: 500; padding: 0; }
+
+/* 2) 맨 위 검은 띠 → 밝은 한 줄(내용은 그대로) */
+.desk-pulse { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--border); }
+.desk-pulse::after { display: none; }
+.desk-pulse-lbl { color: var(--up); }
+.desk-pulse-hot, .desk-pulse-hot b { color: var(--ink); }
+.desk-pulse-hot { font-weight: 500; }
+.desk-pulse-hot b { font-weight: 700; }
+.desk-pulse em.up { color: var(--up); }
+.desk-pulse em.down { color: var(--down); }
+.desk-pulse-sub, .desk-pulse-idx small { color: var(--ink-soft); }
+
+/* 3) 시각을 한 줄로 세움 — 속보마다 시각이 같은 폭·같은 숫자 폭으로 서도록 */
+.nb-row .nb-time { min-width: 44px; font-variant-numeric: tabular-nums; letter-spacing: 0; text-align: left; }
+.nb-meta .mono { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+/* 5) 알약 모양을 줄임 — 메뉴·단추·칩은 모서리 8, 작은 안내는 6 */
+.site-header .nav-btn, .hdr-search, .theme-toggle, .visit-badge, .feed-pill, .sound-toggle, .nb-orig { border-radius: 8px; }
+.chip { border-radius: 8px; }
+.np-more { border-radius: 6px; }
+
+/* 6) 그림자를 뺌 — 칸은 가는 선 하나로 구분 */
+.home-main .panel, .panel.nm-spot, .spotlight-card.panel { box-shadow: none; }
+.feed-pill.on { box-shadow: none; }
+.home-main .nb-chips .chip:hover { box-shadow: none; }
+
+/* 7) 브리핑 칸에 오늘의 숫자를 크게 */
+.np-brief-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 4px 0 2px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.np-brief-fig { display: flex; flex-direction: column; gap: 0; padding: 8px 12px; background: var(--surface); min-width: 0; }
+.np-brief-fig-lb { font-size: 12px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-brief-fig-v { font-size: 20px; font-weight: 500; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.np-brief-fig-v.up { color: var(--up); }
+.np-brief-fig-v.down { color: var(--down); }
+.np-brief-fig-sub { font-size: 11.5px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-brief-more { color: var(--ink); }

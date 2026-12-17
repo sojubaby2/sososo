@@ -451,6 +451,20 @@ export function SchedulePanel() {
 // 3-1) 최신 브리핑 한 칸 — 직접 쓴 브리핑(lib/briefs.js) 중 가장 최근 것. 사흘이 지난 브리핑은 홈에 걸지 않음.
 //   [2026-12-09] 재성님: "ㅇㅇ 브리핑이라고 만들고"
 // ─────────────────────────────────────────────────────────────
+// [2026-12-17] 브리핑 칸에 "오늘의 숫자" 네 개를 크게 — 재성님: 디자인 시안 7번 진행
+//   브리핑 본문의 첫 숫자 타일 줄(type: "stats")에서 앞의 4개를 가져옵니다. 등락률(%)이 적혀 있으면 그것을, 없으면 값을 보여 줍니다.
+//   숫자는 브리핑에 이미 적힌 것(기사에서 확인한 값)만 씁니다 — 따로 시세를 받지 않습니다.
+function briefFigures(brief) {
+  const stats = (brief?.body || []).find((b) => b.type === "stats");
+  return (stats?.items || [])
+    .filter((x) => x?.label && (x.change || x.value))
+    .slice(0, 4)
+    .map((x) => {
+      const pct = String(x.change || "").match(/[+\-−]?\d+(?:\.\d+)?%/);
+      return { label: x.label, text: pct ? pct[0] : String(x.value), sub: pct ? "" : String(x.change || ""), dir: x.dir || "flat" };
+    });
+}
+
 export function BriefCard() {
   const now = useNow(10 * 60000);
   const latest = sortedBriefs()[0];
@@ -459,6 +473,7 @@ export function BriefCard() {
   if (!latest) return null;
   const age = (Date.parse(`${kstIso(now)}T00:00:00Z`) - Date.parse(`${latest.date}T00:00:00Z`)) / 86400000;
   if (age > 3) return null;
+  const figs = briefFigures(latest);
   return (
     <SpotPanel className={`np-panel np-brief ${unseen && age <= 1 ? "is-new" : ""}`} label="최신 브리핑">
       <Link href={briefPath(latest)} className="np-brief-link">
@@ -468,7 +483,19 @@ export function BriefCard() {
           {unseen && age <= 1 && <span className="bf-new">NEW</span>}
         </span>
         <b className="np-brief-title">{latest.title}</b>
-        <span className="np-brief-points">{latest.points[0]}</span>
+        {figs.length >= 2 ? (
+          <span className="np-brief-figs" role="list" aria-label="브리핑의 주요 숫자">
+            {figs.map((f) => (
+              <span key={f.label} role="listitem" className="np-brief-fig">
+                <span className="np-brief-fig-lb">{f.label}</span>
+                <span className={`np-brief-fig-v mono ${f.dir}`}>{f.text}</span>
+                {f.sub && <span className="np-brief-fig-sub mono">{f.sub}</span>}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="np-brief-points">{latest.points[0]}</span>
+        )}
         <span className="np-brief-more">브리핑 읽기 →</span>
       </Link>
     </SpotPanel>
