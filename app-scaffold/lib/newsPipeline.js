@@ -949,6 +949,17 @@ export async function isMarketMovingHeadline(title, summary) {
   }
 }
 
+// [2026-12-17 추가] 외국어 제목인지 — 재성님: (영어 제목 속보 캡처) "이런 거는 한글로 번역해서 올라가게 해"
+//   글자(한글·영문·한자·가나) 가운데 한글이 20%도 안 되면 외국어 제목으로 봅니다.
+//   "HBM4 공급" 같은 영문 약자 섞인 한국어 제목은 한글이 충분해 해당하지 않습니다.
+export function isForeignTitle(title) {
+  const t = String(title || "");
+  const letters = t.match(/[A-Za-z\uAC00-\uD7A3\u3040-\u30FF\u4E00-\u9FFF]/g) || [];
+  if (letters.length < 8) return false;
+  const hangul = letters.filter((c) => c >= "\uAC00" && c <= "\uD7A3").length;
+  return hangul / letters.length < 0.2;
+}
+
 export async function matchStocks(title, summary, universeCompanyList) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY 환경변수가 설정되지 않았습니다.");
@@ -972,7 +983,13 @@ export async function matchStocks(title, summary, universeCompanyList) {
   const { text } = await askJson({
     system: staticContext,
     cacheSystem: true,
-    user: `${candidateContext}\n\n뉴스 제목: ${title}\n뉴스 요약: ${summary}`,
+    // [2026-12-17] 외국어 제목이면 같은 요청 안에서 한국어 제목도 같이 받아 옵니다(AI를 한 번 더 부르지 않음 — 답이 한 줄 길어질 뿐).
+    //   지시문 본문(캐시에 올라가는 부분)은 건드리지 않고, 기사마다 바뀌는 뒤쪽에만 한 문단을 덧붙입니다.
+    user: `${candidateContext}\n\n뉴스 제목: ${title}\n뉴스 요약: ${summary}${
+      isForeignTitle(title)
+        ? `\n\n[추가 요청] 이 뉴스 제목은 한국어가 아니다. 응답 JSON의 맨 위 단계에 "title_ko" 필드를 하나 더 넣어, 제목을 자연스러운 한국어 기사 제목으로 옮겨 적어라. 규칙: 원제목의 뜻만 옮기고 내용을 보태거나 빼지 않는다 / 60자 이내 / 회사·기관 이름은 한국에서 통용되는 표기(없으면 원어 그대로) / " | 사이트명", " - 매체명" 같은 꼬리표는 뺀다 / 따옴표·마침표로 끝내지 않는다. 요약이 한국어가 아니면 "summary_ko" 필드도 넣어 요약을 한국어 한두 문장(120자 이내)으로 옮겨라(요약이 비었으면 넣지 않는다). 나머지 필드는 평소와 똑같이 채운다.`
+        : ""
+    }`,
     maxTokens: 2048,
     stage: "match",
   });
@@ -1102,6 +1119,16 @@ export async function matchStocks(title, summary, universeCompanyList) {
       : [];
     const themes = [...new Set([primary, ...secondary].filter(Boolean))];
     if (themes.length > 0) all[0] = { ...all[0], themes };
+  }
+
+  // [2026-12-17] 한국어 제목(외국어 기사일 때만 옴) — 종목 목록에 섞이지 않게 "목록에 달린 꼬리표"로만 넘깁니다(저장되는 종목 자료에는 안 들어감).
+  const titleKo = typeof parsed.title_ko === "string" ? parsed.title_ko.replace(/\s+/g, " ").trim() : "";
+  if (titleKo && titleKo.length <= 90 && /[\uAC00-\uD7A3]/.test(titleKo)) {
+    Object.defineProperty(all, "titleKo", { value: titleKo, enumerable: false });
+    const summaryKo = typeof parsed.summary_ko === "string" ? parsed.summary_ko.replace(/\s+/g, " ").trim() : "";
+    if (summaryKo && summaryKo.length <= 200 && /[\uAC00-\uD7A3]/.test(summaryKo)) {
+      Object.defineProperty(all, "summaryKo", { value: summaryKo, enumerable: false });
+    }
   }
 
   return all;
@@ -1268,6 +1295,8 @@ export async function publishFeedItem(redis, item, publishedThisRun) {
     ...(item.channel ? { channel: item.channel } : {}),
     // [2026-12-10 추가] 미국 지표 결과 속보 표시(관련 종목 없이 올라가는 글) — 값은 "미국 소비자물가" 같은 이름
     ...(item.econ ? { econ: item.econ } : {}),
+    // [2026-12-17 추가] 외국어 기사를 한국어 제목으로 올렸을 때의 원래 제목(화면에는 안 쓰고 확인용으로만 남김)
+    ...(item.titleOrig ? { titleOrig: String(item.titleOrig).slice(0, 200) } : {}),
   };
   await redis.lpush("feed", JSON.stringify(feedItem));
   await redis.ltrim("feed", 0, FEED_MAX_LENGTH - 1);

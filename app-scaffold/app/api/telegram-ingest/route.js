@@ -688,6 +688,14 @@ export async function POST(request) {
     return Response.json({ published: false, reason: "관련 종목/테마 없음" });
   }
 
+  // [2026-12-17 추가] 외국어 제목이면 한국어로 옮긴 제목으로 올립니다 — 재성님: "이런 거는 한글로 번역해서 올라가게 해"
+  //   번역은 위 종목 매칭 때 같이 받아 온 것(추가 AI 호출 없음). 못 받았으면 원래 제목 그대로 올립니다.
+  //   원래 제목은 titleOrig 에 남겨 두고, 원문 보기 링크는 그대로 원문 기사로 갑니다.
+  const titleKo = rawMatches.titleKo && !hasProfanity(rawMatches.titleKo) ? rawMatches.titleKo : "";
+  const titleOrig = titleKo ? title : "";
+  if (titleKo) title = titleKo;
+  if (titleKo && rawMatches.summaryKo && !hasProfanity(rawMatches.summaryKo)) summary = rawMatches.summaryKo;
+
   const result = await publishFeedItem(
     redis,
     {
@@ -704,6 +712,7 @@ export async function POST(request) {
       matches,
       source: "telegram",
       channel,
+      ...(titleOrig ? { titleOrig } : {}),
     },
     []
   );
