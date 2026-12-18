@@ -34,6 +34,7 @@ import { getStock, peersOf } from "../../../lib/stockDirectory";
 import { fetchDailyCandles } from "../../../lib/candles";
 import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { getRecentFeed, newsForStock, kstDateTimeText } from "../../../lib/recentFeed";
+import StockNewsList from "../../../components/StockNewsList";
 import { decodeEntities } from "../../../lib/decodeEntities";
 import { disclosuresForStock, categoryLabel, dartViewerUrl, kstTodayIso } from "../../../lib/disclosures";
 // [2026-12-07 추가] 회사 정보·최근 3년 실적(금융감독원 DART) — 차트가 빠진 자리를 채움
@@ -258,27 +259,8 @@ export default async function StockPage({ params }) {
 
         <section className="panel stock-section">
           <h2 className="stock-h2">이 종목이 걸린 최근 속보</h2>
-          {news.length === 0 ? (
-            <p className="stock-text muted">
-              최근 며칠 사이 이 종목이 걸린 속보가 없습니다. 새 속보가 들어오면 <Link href="/">홈 실시간 속보</Link>에 먼저 뜹니다.
-            </p>
-          ) : (
-            <ul className="stock-news">
-              {news.map((n) => (
-                <li key={n.id}>
-                  <a href={n.link} target="_blank" rel="noopener noreferrer" className="stock-news-title">
-                    {decodeEntities(n.title)}
-                  </a>
-                  <div className="stock-news-meta">
-                    <span className="mono">{kstDateTimeText(n.pubDate)}</span>
-                    {n.keyword && <span>{n.keyword}</span>}
-                    {n.catalyst && <span className="stock-bad">악재: {n.catalyst}</span>}
-                  </div>
-                  {n.reason && <p className="stock-news-reason">매칭 이유: {n.reason}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
+          {/* [2026-12-18] 목록을 방문자 브라우저에서 한 번 더 최신으로 맞춤 — 한동안 아무도 안 본 종목은 옛 목록이 먼저 보였음(components/StockNewsList.js) */}
+          <StockNewsList code={code} initial={news} />
         </section>
 
         {(disc?.recent?.length > 0 || upcomingEvents.length > 0) && (

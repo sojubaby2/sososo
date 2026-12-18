@@ -696,7 +696,9 @@ export function TvTicker() {
             </a>
             <div className="tradingview-widget-copyright np-tv-copy">
               <a href="https://kr.tradingview.com/" rel="noopener nofollow" target="_blank">
-                지금 시세 · 트레이딩뷰 제공
+                {/* [2026-12-18] 이 띠는 트레이딩뷰가 자기 화면을 끼워 넣어 보여 주는 것이라 색을 우리가 바꿀 수 없음(초록=상승, 빨강=하락).
+                    사이트의 다른 곳(빨강=상승, 파랑=하락)과 반대라 헷갈린다는 지적 → 색 뜻을 바로 옆에 적어 둠 */}
+                지금 시세 · 이 띠만 <b className="np-tv-up">초록 상승</b> · <b className="np-tv-dn">빨강 하락</b> (트레이딩뷰 표시 방식)
               </a>
             </div>
           </div>
