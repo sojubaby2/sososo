@@ -4727,3 +4727,9 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 .np-tv-dn { color: #c8283a; }
 :root:not([data-theme="light"]) .np-tv-up { color: #3fbf8a; }
 :root:not([data-theme="light"]) .np-tv-dn { color: #ff6b78; }
+
+/* [2026-12-18] 브리핑 칸 숫자 타일 손질 — 재성님: (타일이 3개라 오른쪽 아래가 회색으로 빈 캡처) "이거 빵꾸난 건 뭐야"
+   숫자가 홀수 개면 2칸 격자의 마지막 자리가 비어 바탕색(회색)이 드러났습니다. → 마지막 하나가 가로로 두 칸을 다 쓰게 함.
+   이름이 길면 "코스피 (오전 11시 …"처럼 잘렸습니다. → 이름·덧붙임 글을 자르지 않고 줄바꿈. */
+.np-brief-fig:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.np-brief-fig-lb, .np-brief-fig-sub { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.4; }
