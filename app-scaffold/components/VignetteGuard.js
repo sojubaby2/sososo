@@ -20,14 +20,59 @@
 // ★ 전면 광고 자체는 애드센스 화면에서 켜야 나옵니다(광고 → 사이트 설정 → 전면 광고).
 //   "추가 트리거 허용"(뒤로 가기·글 끝 등에서도 뜨게 하는 설정)은 꺼 두세요. 켜 두면 메뉴가 아니어도 뜹니다.
 
+// [2026-12-18 추가] 재성님: "상단에 모든 메뉴 누를 때 전면광고 뜨게 바꿔 1분단위로 / 홈 메인화면에도 전면광고 띄워 이건 5분단위로"
+//   · 메뉴: lib/siteMenu.js에서 메뉴 전부에 vignette: true → data-vignette-allow 가 붙어 여기서 막지 않습니다.
+//           "1분에 한 번"은 애드센스 설정(전면 광고 게재 빈도 = 1분)이 지켜 줍니다.
+//   · 홈 메인화면: 홈("/")에 있는 사이트 안 링크(종목·테마·브리핑 등 다른 페이지로 가는 링크)도 전면 광고를 허용하되,
+//           홈에서 전면 광고가 한 번 뜨면 그 뒤 5분 동안은 홈 링크를 다시 막습니다(HOME_GAP_MS).
+//           전면 광고가 실제로 떴는지는 주소 끝에 #google_vignette 가 붙는 것으로 압니다(구글이 띄울 때 붙이는 표시).
+//   ★ 구글 전면 광고는 "다른 페이지로 넘어갈 때"만 뜹니다. 홈에 가만히 있는 동안 시간 맞춰 저절로 띄우는 방법은
+//     애드센스에 없고(직접 만든 팝업 광고는 정책 위반), 애드센스의 "추가 트리거 허용"을 켜야 탭에 돌아올 때 등에도 뜹니다.
+//     그 설정은 사이트 전체에 한 가지 빈도로만 적용되어 홈만 5분으로 따로 둘 수 없어서 꺼 둔 상태입니다.
+//   ★ 홈 링크 허용을 끄려면 HOME_VIGNETTE 를 false 로, 간격을 바꾸려면 HOME_GAP_MS 숫자를 바꾸면 됩니다.
+
 import { useEffect } from "react";
+
+const HOME_VIGNETTE = true;
+const HOME_GAP_MS = 5 * 60 * 1000; // 홈 화면 링크: 전면 광고 사이 최소 5분
+const HOME_KEY = "nm_vg_home"; // 홈에서 마지막으로 전면 광고가 뜬 시각(이 기기에만 저장)
+
+// 지금 홈 화면이고, 마지막 전면 광고에서 5분이 지났는지
+function homeOpen() {
+  if (!HOME_VIGNETTE || typeof window === "undefined" || window.location.pathname !== "/") return false;
+  try {
+    return Date.now() - Number(window.localStorage.getItem(HOME_KEY) || 0) >= HOME_GAP_MS;
+  } catch {
+    return false; // 저장소를 못 쓰는 브라우저 — 간격을 지킬 수 없으니 홈 링크는 막아 둠
+  }
+}
+
+// 홈 화면에서 전면 광고를 허용할 링크인지 — 우리 사이트 안의 "다른 페이지"로 가는 링크만
+//   (새 창으로 여는 링크·바깥 주소·같은 페이지 안 이동(#)·홈 자신은 제외)
+function isHomeLink(a) {
+  if (a.target === "_blank") return false;
+  const href = a.getAttribute("href") || "";
+  return href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/#") && href !== "/";
+}
+
+// 전면 광고가 홈에서 실제로 떴으면 시각을 적어 둠 → 그때부터 5분 동안 홈 링크를 다시 막음
+function noteHomeVignette() {
+  if (window.location.pathname !== "/" || !window.location.hash.includes("google_vignette")) return false;
+  try {
+    window.localStorage.setItem(HOME_KEY, String(Date.now()));
+  } catch {
+    // 저장 실패 — 넘어감
+  }
+  return true;
+}
 
 function mark(root) {
   if (!root?.querySelectorAll) return;
+  const home = homeOpen(); // [2026-12-18] 홈 화면 링크를 지금 허용할 차례인지
   const list = root.matches?.("a[href]") ? [root] : [];
   for (const a of root.querySelectorAll("a[href]")) list.push(a);
   for (const a of list) {
-    if (a.hasAttribute("data-vignette-allow")) {
+    if (a.hasAttribute("data-vignette-allow") || (home && isHomeLink(a))) {
       if (a.getAttribute("data-google-vignette") === "false") a.removeAttribute("data-google-vignette");
       continue;
     }
@@ -55,14 +100,38 @@ export default function VignetteGuard() {
       attributeFilter: ["href", "data-vignette-allow"],
     });
     // 누르는 순간에도 한 번 더 확인(표시가 붙기 전 아주 짧은 틈에 누른 경우 대비) — 광고 코드보다 먼저 실행되도록 capture 단계
+    // [2026-12-18] 홈에서 링크를 누른 뒤 몇 초 동안 전면 광고가 떴는지 살핌(떴으면 시각을 적고 홈 링크를 다시 막음)
+    let watch = 0;
+    const stopWatch = () => {
+      clearInterval(watch);
+      watch = 0;
+    };
+    const onHash = () => {
+      if (noteHomeVignette()) mark(document.body);
+    };
     const onDown = (e) => {
       const a = e.target?.closest?.("a[href]");
-      if (a) mark(a);
+      if (!a) return;
+      mark(a);
+      if (window.location.pathname !== "/" || watch) return;
+      let tries = 0;
+      watch = setInterval(() => {
+        tries += 1;
+        if (noteHomeVignette()) {
+          mark(document.body);
+          stopWatch();
+        } else if (tries >= 16) {
+          stopWatch(); // 약 5초 동안 안 떴으면 그만 살핌
+        }
+      }, 300);
     };
     document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("hashchange", onHash);
     return () => {
       mo.disconnect();
+      stopWatch();
       document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("hashchange", onHash);
     };
   }, []);
   return null;

@@ -1503,10 +1503,10 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
             {SHOW_PRICES ? (
               <>
                 <div className="desk-only home-side-ad">
-                  <AdSlot kind="display" />
+                  <AdSlot kind="display" place="homeSide" />
                 </div>
                 <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
-                  <AdSlot kind="display" />
+                  <AdSlot kind="display" place="homeSide" />
                 </div>
                 <DailyOutlookBanner />
               </>
@@ -1517,13 +1517,13 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                   <HotStocksPanel items={items} activeStock={filter?.kind === "stock" ? filter.value : null} onPick={(name) => toggleFilter("stock", name)} />
                 </div>
                 <div className="desk-only home-side-ad">
-                  <AdSlot kind="display" />
+                  <AdSlot kind="display" place="homeSide" />
                 </div>
                 <div className="desk-only">
                   <InsiderPanel />
                 </div>
                 <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
-                  <AdSlot kind="display" />
+                  <AdSlot kind="display" place="homeSide" />
                 </div>
               </>
             )}
@@ -1639,7 +1639,8 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                 {/* [2026-10-28] PC 속보 목록 사이는 일반 광고(인피드 광고 단위는 휴대폰 모양으로 만들어서) */}
                 {/* [2026-10-29] 큰 상품 광고가 화면 반을 덮어 거슬린다는 재성님 의견 → 가로 띠 광고(banner)로 납작하게 */}
                 {/* [2026-12-01] dense: 맨 위 1건만 크게 + 나머지 한 줄씩, 광고는 8건마다 1개(최대 3개) — components/NewsBoard.js */}
-                <NewsBoard dense items={visible} newIds={newIds} ad={<AdSlot kind="display" banner className="ad-in-feed" />} />
+                {/* [2026-12-18] 속보 사이 광고는 1개로 줄이고 자리 전용 광고 단위(homeFeedPc)로 — lib/ads.js, components/NewsBoard.js */}
+                <NewsBoard dense items={visible} newIds={newIds} ad={<AdSlot kind="display" banner place="homeFeedPc" className="ad-in-feed" />} />
               </div>
               <HourTimeline
                 items={visible}

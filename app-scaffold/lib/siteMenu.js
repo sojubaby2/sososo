@@ -59,7 +59,18 @@ const ALL_MENU = [
   { href: "/blog", label: "칼럼", short: "칼럼", icon: "book" },
 ];
 
-export const MENU = SHOW_PRICES ? ALL_MENU : ALL_MENU.filter((m) => !PRICE_ONLY_MENUS.includes(m.href));
+// [2026-12-18] 메뉴 누를 때 전면 광고 — 재성님: "넣어도 빠를 메뉴에 넣자"
+//   처음엔 메뉴 전부에 켜려 했지만, 전면 광고가 뜨려면 메뉴를 누를 때 화면을 통째로 새로 불러와야 해서
+//   무거운 화면은 느려집니다. 그래서 가볍고 미리 만들어 둔 화면만 켭니다(PC 위 메뉴 줄 + 휴대폰 "전체" 창).
+//   · 켠 메뉴: 아래 VIGNETTE_MENUS + 원래 켜져 있던 "관련주·테마주 모음"
+//   · 끈 메뉴: 실시간 뉴스 속보(홈 — 가장 무겁고 속보를 처음부터 다시 받음), 브리핑·내부자 매매(누를 때마다 서버에서 새로 만드는 화면)
+//   "1분에 한 번"은 애드센스 설정값입니다(광고 → newsmeme.co.kr 수정 → 오버레이 형식 → 고급 설정 → 전면 광고 게재 빈도).
+//   구글이 한 사람에게 그 간격까지만 띄우고, 띄울 광고가 없으면 안 뜹니다.
+//   ★ 메뉴를 더 켜거나 끄려면 아래 목록에 주소를 넣거나 빼면 됩니다. 전부 끄려면 목록을 비우면 됩니다([]).
+const VIGNETTE_MENUS = ["/disclosure", "/earnings", "/calendar", "/ipo", "/guide", "/blog"];
+const withVignette = (list) => list.map((m) => (!m.external && VIGNETTE_MENUS.includes(m.href) ? { ...m, vignette: true } : m));
+
+export const MENU = withVignette(SHOW_PRICES ? ALL_MENU : ALL_MENU.filter((m) => !PRICE_ONLY_MENUS.includes(m.href)));
 
 // 맨 아래 작은 글씨 링크들(components/SiteFooterNav.js와 휴대폰 "전체" 창 아래쪽)
 export const FOOTER_LINKS = [

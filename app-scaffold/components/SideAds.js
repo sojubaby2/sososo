@@ -78,10 +78,10 @@ export default function SideAds() {
   return (
     <>
       <div className={`side-ad side-ad-${pos.size}`} style={{ ...common, left: pos.left }}>
-        <AdSlot box key={`l-${pos.size}`} />
+        <AdSlot box place="sideRail" key={`l-${pos.size}`} />
       </div>
       <div className={`side-ad side-ad-${pos.size}`} style={{ ...common, right: pos.right }}>
-        <AdSlot box key={`r-${pos.size}`} />
+        <AdSlot box place="sideRail" key={`r-${pos.size}`} />
       </div>
     </>
   );

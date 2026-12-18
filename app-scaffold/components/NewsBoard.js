@@ -206,7 +206,9 @@ const AD_TAPE_AT = 20;
 //   · 맨 위 1건만 크게(관련주는 큰 칸 대신 작은 단추 줄), 나머지는 전부 한 줄씩 → 첫 화면에 뉴스가 많이 보임
 //   · 광고는 한 줄 목록 8건마다 1개, 최대 3개(DENSE_AD_EVERY · DENSE_AD_MAX) — 광고 칸 위에 "광고" 표시가 붙음(AdSlot)
 const DENSE_AD_EVERY = 8;
-const DENSE_AD_MAX = 3;
+// [2026-12-18] 최대 3개 → 1개 — 애드센스 보고서: PC 속보 사이 가로 띠 광고는 나흘 동안 1,898번 나가고 0.10달러(실제로 본 비율 28%).
+//   거의 벌지 못하면서 목록만 끊어서, 첫 화면 바로 아래(8번째 줄 뒤) 1개만 남깁니다. 다시 늘리려면 이 숫자만 바꾸면 됩니다.
+const DENSE_AD_MAX = 1;
 export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
   // "몇 분 전"을 1분마다 다시 계산하기 위한 시계
   const [now, setNow] = useState(() => Date.now());
@@ -330,18 +332,22 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
       {/* ── 나머지: 한 줄에 한 건, 누르면 펼침 ── */}
       {rest.length > 0 && (
         <ul className="nb-tape">
-          {rest.map((n, idx) => {
+          {rest.flatMap((n, idx) => {
             const m = minutesAgo(n.ts, now);
             const lead0 = n.stocks?.[0];
             const isOpen = open.has(n.id);
             const tt = splitTags(n.headline);
             const mHide = !showAll && idx >= MOBILE_TAPE;
-            return (
-              <Fragment key={n.id}>
-              {ad && adAt(idx) && (
-                <li className={`nb-adrow ${mHide ? "nb-mhide" : ""}`}>{ad}</li>
-              )}
-              <li className={`${isOpen ? "open" : ""} ${isNew(n) ? "nb-arrive" : ""} ${mHide ? "nb-mhide" : ""}`}>
+            // [2026-12-18] 광고 줄에 "몇 번째 자리" 이름표(key)를 따로 붙입니다.
+            //   예전에는 광고 줄이 속보 한 건에 묶여 있어서, 새 속보가 들어와 줄이 한 칸씩 밀리거나 "내 관심종목"으로 바꿀 때마다
+            //   광고 칸이 새로 만들어지고 광고를 다시 요청했습니다(보지도 않은 광고 요청이 쌓여 "실제로 본 비율"과 단가가 내려감).
+            //   이제 광고 줄은 자리에 그대로 남고 속보 줄만 바뀝니다.
+            const adRow =
+              ad && adAt(idx) ? (
+                <li key={`ad-${idx}`} className={`nb-adrow ${mHide ? "nb-mhide" : ""}`}>{ad}</li>
+              ) : null;
+            const row = (
+              <li key={n.id} className={`${isOpen ? "open" : ""} ${isNew(n) ? "nb-arrive" : ""} ${mHide ? "nb-mhide" : ""}`}>
                 <button type="button" className="nb-row" aria-expanded={isOpen} onClick={() => toggle(n.id)}>
                   <span className={`nb-time mono ${isFresh(m) ? "fresh" : ""}`} title={agoText(m)}>
                     {clockText(n.time, m)}
@@ -376,8 +382,8 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
                   </div>
                 )}
               </li>
-              </Fragment>
             );
+            return adRow ? [adRow, row] : [row];
           })}
         </ul>
       )}

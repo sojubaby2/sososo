@@ -88,8 +88,28 @@ function Table({ title, head, rows }) {
   );
 }
 
-function Body({ body }) {
-  return body.map((b, i) =>
+// [2026-12-18] 본문 사이 광고 자리 — 그동안 브리핑은 글 맨 끝에만 광고가 있어서(휴대폰 화면 15장 아래) 거의 안 보였습니다.
+//   글 흐름을 끊지 않게 소제목(h2) 바로 앞에만 둡니다. 긴 글(덩어리 16개 이상)은 1/3·2/3 지점에 가까운 소제목 앞 2개,
+//   짧은 글은 가운데에 가까운 소제목 앞 1개. 칼럼 본문과 같은 광고 종류(inArticle)를 씁니다.
+function adSpots(body) {
+  const heads = body.map((b, i) => (b.type === "h2" ? i : -1)).filter((i) => i > 0);
+  const out = new Set();
+  for (const f of body.length >= 16 ? [1 / 3, 2 / 3] : [1 / 2]) {
+    const target = body.length * f;
+    let best = -1;
+    for (const i of heads) {
+      if (out.has(i)) continue;
+      if (best < 0 || Math.abs(i - target) < Math.abs(best - target)) best = i;
+    }
+    if (best > 0) out.add(best);
+  }
+  return out;
+}
+
+function Body({ body, ads = false }) {
+  const spots = ads ? adSpots(body) : null;
+  return body.flatMap((b, i) => [
+    spots?.has(i) ? <AdSlot key={`ad-${i}`} kind="inArticle" /> : null,
     b.type === "h2" ? (
       <h2 key={i}>{b.text}</h2>
     ) : b.type === "ul" ? (
@@ -106,8 +126,8 @@ function Body({ body }) {
       <Table key={i} {...b} />
     ) : (
       <p key={i}>{b.text}</p>
-    )
-  );
+    ),
+  ]);
 }
 
 // [2026-12-09] 공포지수 칸 — 재성님: "브리핑에 항상 공포지수 넣을 수 있어?"
@@ -259,7 +279,7 @@ export function BriefArticle({ brief, withTitleLink = false }) {
       </ul>
       <FearBox fear={brief.fear} />
       <div className="bf-body">
-        <Body body={brief.body} />
+        <Body body={brief.body} ads />
       </div>
       <ThemeCards themes={brief.themes} />
       <ViewBox view={brief.view} />

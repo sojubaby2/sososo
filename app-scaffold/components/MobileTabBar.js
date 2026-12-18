@@ -176,7 +176,9 @@ export default function MobileTabBar() {
                 </>
               );
               // [2026-10-28] 전면 광고를 허용한 메뉴(테마별 종목정리)는 일반 링크(<a>)로 — lib/siteMenu.js 설명 참고
-              if (m.vignette && !m.external) {
+              // [2026-12-18] 메뉴 전부에 전면 광고를 허용하면서, 홈("/") 메뉴만은 예전 방식 그대로 둡니다 —
+              //   홈 메뉴는 페이지를 새로 여는 게 아니라 속보 탭으로 바꿔 주는 단추라서(goHomeTab)
+              if (m.vignette && !m.external && m.href !== "/") {
                 return (
                   <a key={m.href} href={m.href} className={`m-menu-item ${on ? "on" : ""}`} data-vignette-allow="">
                     {inner}

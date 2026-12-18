@@ -27,10 +27,15 @@ import { themePath } from "../../lib/themeSlug";
 import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { THEMES_FAQ } from "../../lib/themesFaq"; // [2026-12-15] 자주 묻는 질문(검색엔진용 자료와 같은 글)
 import ThemeTrendBoard from "../../components/ThemeTrendBoard"; // [2026-12-07] 요즘 뜨는 테마 순위(우리 속보로 만든 순위)
+import AdSlot from "../../components/AdSlot"; // [2026-12-18] 광고 칸(번호는 lib/ads.js)
 import { extractThemes } from "../../lib/todayBrief"; // 속보 한 건이 어느 테마인지(홈과 같은 규칙)
 import { loadUsThemes, usThemesForKorean } from "../../lib/usThemesClient";
 const UsThemesPanel = dynamic(() => import("./UsThemesPanel"), { ssr: false, loading: () => <p className="ec-empty">미국 테마를 불러오는 중…</p> });
 
+// [2026-12-18] 이 화면 광고 자리 — 그동안 본문 광고가 하나도 없었습니다(휴대폰에서 화면 41장 길이).
+//   · 휴대폰 테마 목록: 12번째·45번째 테마 앞(PC는 목록이 작은 창 안에서 따로 굴러가서 넣지 않음 — .m-only)
+//   · 설명 글과 "전체 테마 목록" 사이 1개, "전체 테마 목록" 가운데 1개(PC·휴대폰 공통)
+const THEME_LIST_ADS = [12, 45];
 const THEMES = getThemesGrouped(); // [{ theme, stocks: [{theme,name,code,market}] }, ...]
 
 // [2026-12-07] 시세를 끈 동안(lib/priceMode.js)에는 등락률 대신 "오늘 속보 N건"을 보여 줍니다(없으면 빈칸).
@@ -145,14 +150,17 @@ function ThemeDirectory() {
         함께 볼 수 있습니다.
       </p>
       <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-        {THEMES.map((t) => (
-          <p key={t.theme} style={{ margin: "0 0 10px" }}>
+        {THEMES.map((t, i) => (
+          <Fragment key={t.theme}>
+          {i === Math.floor(THEMES.length / 2) && <AdSlot />}
+          <p style={{ margin: "0 0 10px" }}>
             {/* [2026-12-04] 테마 이름 → 그 테마 전용 페이지. 글자 모양은 예전(굵은 글씨) 그대로 둠 */}
             <Link href={themePath(t.theme)} prefetch={false} style={{ color: "inherit", textDecoration: "none" }}>
               <strong>{t.theme}</strong>
             </Link>{" "}
             <span>{t.stocks.map((s) => s.name).join(", ")}</span>
           </p>
+          </Fragment>
         ))}
       </div>
     </section>
@@ -516,10 +524,10 @@ export default function ThemesClient() {
                 : `전체 테마 (${sortedThemes.length}) · 오늘 속보 많은 순`}
             </h2>
             <div className="theme-list">
-              {sortedThemes.map((t) => {
+              {sortedThemes.flatMap((t, ti) => {
                 const isActive = selected === t.theme;
                 const isOpen = expanded === t.theme;
-                return (
+                const item = (
                   <Fragment key={t.theme}>
                     <button
                       onClick={() => {
@@ -546,6 +554,15 @@ export default function ThemesClient() {
                     )}
                   </Fragment>
                 );
+                // [2026-12-18] 휴대폰 목록 사이 광고 — 자리 번호로 이름표(key)를 붙여, 순서가 바뀌어도 광고를 다시 부르지 않게
+                return THEME_LIST_ADS.includes(ti)
+                  ? [
+                      <div key={`ad-${ti}`} className="m-only" style={{ padding: "0 12px" }}>
+                        <AdSlot />
+                      </div>,
+                      item,
+                    ]
+                  : [item];
               })}
             </div>
           </aside>
@@ -557,6 +574,8 @@ export default function ThemesClient() {
         </>)}
 
         <AboutThemesSection />
+        {/* [2026-12-18] 광고 — 설명 글과 전체 테마 목록 사이 */}
+        <AdSlot />
         <ThemeDirectory />
       </main>
     </div>

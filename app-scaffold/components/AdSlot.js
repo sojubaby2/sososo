@@ -12,6 +12,8 @@
 //   banner: [2026-10-29 추가] 가로로 납작한 띠 광고(높이 약 90px) — 재성님: "본문 중간중간 있는 광고들 … 좀 거슬리는거같은데"
 //        PC 속보 목록 사이 광고가 반응형(auto)이라 화면 반을 덮는 큰 상품 광고로 나와서, 구글 공식 옵션
 //        data-ad-format="horizontal"(가로형)로 바꿈. 광고 단위 번호는 display와 같은 것을 씀.
+//   place: [2026-12-18 추가] 자리 이름("homeSide" 등) — lib/ads.js의 AD_PLACE_SLOTS에 그 자리 전용 번호가 있으면 그 번호로 나옵니다.
+//        (보고서에서 자리별 수익을 따로 보려고 나눔. 디스플레이 광고 자리에만 씁니다)
 //   광고 단위 번호는 lib/ads.js의 AD_SLOTS에서 가져옵니다.
 //   그 종류 번호가 비어 있으면 display 번호로 대신 나오고, display도 비어 있으면 아무것도 그리지 않습니다.
 //
@@ -24,7 +26,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { AD_CLIENT, AD_SLOTS, AD_LAZY_MARGIN } from "../lib/ads";
+import { AD_CLIENT, AD_SLOTS, AD_PLACE_SLOTS, AD_LAZY_MARGIN } from "../lib/ads";
 
 // 종류별 애드센스 표시 방식
 function adAttrs(kind, box, banner) {
@@ -102,10 +104,11 @@ function AdBox({ slot, kind, box, banner, eager }) {
   );
 }
 
-export default function AdSlot({ kind = "display", className = "", box = false, banner = false, eager = false }) {
+export default function AdSlot({ kind = "display", className = "", box = false, banner = false, eager = false, place = "" }) {
   const pathname = usePathname();
   const real = box ? "display" : resolveKind(kind);
-  const slot = AD_SLOTS[real];
+  // [2026-12-18] 자리 전용 번호가 있으면 그것을, 없으면 종류별 기본 번호를 씁니다
+  const slot = (real === "display" && place && AD_PLACE_SLOTS[place]) || AD_SLOTS[real];
   if (!slot) return null;
   return (
     <aside className={`ad-wrap ad-${real} ${box ? "ad-box" : ""} ${banner ? "ad-banner" : ""} ${className}`} aria-label="광고">
