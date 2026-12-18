@@ -4707,3 +4707,16 @@ a.np-row:hover .np-row-body b { text-decoration: underline; }
 .np-brief-fig-v.down { color: var(--down); }
 .np-brief-fig-sub { font-size: 11.5px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-brief-more { color: var(--ink); }
+
+/* ── [2026-12-18] 자잘한 완성도 손질 — 재성님이 전해 준 점검 5가지 ──
+   ① 스크롤하면 반투명 머리띠 뒤로 아래 글자가 비침 → 머리띠를 불투명하게
+   ② 아래로 내리면 오른쪽 칸이 먼저 끝나 비어 보임 → 오른쪽 칸의 마지막 칸(오늘 주요 공시)이 화면을 따라오게(넓은 PC 3칸 화면에서만)
+      왼쪽 칸은 원래 맨 끝의 광고가 따라오게 되어 있어 그대로 둡니다(따라오는 광고는 한 화면에 1개만 — 애드센스 규칙).
+   ③④ 설명 문구는 components/NoPricePanels.js 에서 고침  ⑤ 브리핑 숫자 아래 "언제 기준" 한 줄 */
+header.site-header, .site-header { background: var(--deep); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (min-width: 1181px) {
+  .home-grid > .home-right { align-self: stretch; }
+  .home-right > .np-right { flex: 1 1 auto; }
+  .home-right > .np-right > :last-child { position: sticky; top: calc(76px + var(--nm-anchor-top, 0px)); }
+}
+.np-brief-asof { font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); }

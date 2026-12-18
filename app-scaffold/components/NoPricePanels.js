@@ -212,7 +212,7 @@ export function HotStocksPanel({ items, activeStock = null, onPick }) {
         </h2>
         <span className="np-more np-more-plain">{hot.scope}</span>
       </div>
-      <p className="np-sub">속보에 많이 나온 순서 · 누르면 그 종목 속보만 보여요</p>
+      <p className="np-sub">누르면 그 종목 속보만 보여요</p>
       <ol className="np-list np-hot">
         {hot.rows.map((r, i) => (
           <li key={r.name} className={activeStock === r.name ? "on" : ""}>
@@ -454,6 +454,15 @@ export function SchedulePanel() {
 // [2026-12-17] 브리핑 칸에 "오늘의 숫자" 네 개를 크게 — 재성님: 디자인 시안 7번 진행
 //   브리핑 본문의 첫 숫자 타일 줄(type: "stats")에서 앞의 4개를 가져옵니다. 등락률(%)이 적혀 있으면 그것을, 없으면 값을 보여 줍니다.
 //   숫자는 브리핑에 이미 적힌 것(기사에서 확인한 값)만 씁니다 — 따로 시세를 받지 않습니다.
+// [2026-12-18] 브리핑 칸 숫자가 "언제 기준"인지 — 브리핑 종류마다 다름
+const BRIEF_ASOF = {
+  pre: "간밤 미국 증시 마감 기준",
+  mid: "오전장 기준(브리핑을 쓴 시점)",
+  close: "오늘 장 마감 기준",
+  sat: "금요일 밤 미국 증시 마감 기준",
+  sun: "금요일 밤 미국 증시 마감 기준",
+};
+
 function briefFigures(brief) {
   const stats = (brief?.body || []).find((b) => b.type === "stats");
   return (stats?.items || [])
@@ -496,6 +505,8 @@ export function BriefCard() {
         ) : (
           <span className="np-brief-points">{latest.points[0]}</span>
         )}
+        {/* [2026-12-18] 위쪽 시세 띠(지금 값)와 숫자가 달라 헷갈린다는 지적 → 이 숫자가 언제 기준인지 한 줄로 밝힘 */}
+        {figs.length >= 2 && <span className="np-brief-asof">{BRIEF_ASOF[latest.kind] || "브리핑을 쓴 시점 기준"} · 위쪽 시세 띠는 지금 값</span>}
         <span className="np-brief-more">브리핑 읽기 →</span>
       </Link>
     </SpotPanel>
@@ -538,6 +549,15 @@ export function SparkLegend({ days }) {
   );
 }
 
+// [2026-12-18] 낱말 뒤에 "와/과"를 맞게 붙임 — "지난주와", "어제와", "그 전 7일과"
+function withWa(word) {
+  const w = String(word || "");
+  const last = w.charCodeAt(w.length - 1);
+  const isHangul = last >= 0xac00 && last <= 0xd7a3;
+  const hasBatchim = isHangul ? (last - 0xac00) % 28 !== 0 : /[013678]$/.test(w); // 숫자로 끝나면 읽는 소리 기준(일·삼·육·칠·팔·영 → 받침 있음)
+  return `${w}${hasBatchim ? "과" : "와"}`;
+}
+
 export function TrendPanel() {
   const data = useShared();
   if (!data) return <section className="panel np-panel np-skel" aria-hidden="true" />;
@@ -555,7 +575,8 @@ export function TrendPanel() {
         </Link>
       </div>
       <p className="np-sub">
-        {t.label} 속보에서 차지한 비중{t.hasPrev ? ` · ${t.prevLabel}과 비교` : ""}
+        {/* [2026-12-18] "지난주과 비교" 오타 고침(받침이 없으면 "와") + 설명이 여러 줄로 접히지 않게 줄임 */}
+        {t.label} 속보 비중{t.hasPrev ? ` · ${withWa(t.prevLabel)} 비교` : ""}
       </p>
       <ol className="np-list np-trend">
         {rows.map((r, i) => (
@@ -675,7 +696,7 @@ export function TvTicker() {
             </a>
             <div className="tradingview-widget-copyright np-tv-copy">
               <a href="https://kr.tradingview.com/" rel="noopener nofollow" target="_blank">
-                해외 시세 · 트레이딩뷰 제공
+                지금 시세 · 트레이딩뷰 제공
               </a>
             </div>
           </div>
