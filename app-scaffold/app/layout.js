@@ -17,6 +17,8 @@ import { AppHelper } from "../components/AppInstall";
 import AnchorAdSpacer from "../components/AnchorAdSpacer";
 import VignetteGuard from "../components/VignetteGuard";
 import SideAds from "../components/SideAds";
+// [2026-12-18 추가] 광고 코드를 화면이 다 그려진 뒤에 불러옴 — 홈에서 앵커·전면 광고가 사라지던 문제(components/AdsenseLoader.js)
+import AdsenseLoader from "../components/AdsenseLoader";
 // [2026-10-29 추가] 종목 검색 창 — 위 메뉴줄 돋보기·홈 검색창·"/" 키로 열림(components/StockSearch.js)
 import StockSearch from "../components/StockSearch";
 import NavProgress from "../components/NavProgress";
@@ -119,6 +121,8 @@ export const metadata = {
   verification: {
     other: {
       "naver-site-verification": "0ac4e1d1e04d729f4573b9f69a8e1b89b6b3fa4f",
+      // [2026-12-18] 애드센스 사이트 소유 확인 표시 — 광고 코드를 늦게 불러오게 바꾸면서(components/AdsenseLoader.js) 확인용으로 남김
+      "google-adsense-account": "ca-pub-1329092235174593",
     },
   },
 };
@@ -162,12 +166,8 @@ export default function RootLayout({ children }) {
           href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
           rel="stylesheet"
         />
-        {/* Google AdSense site verification / ad loader */}
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1329092235174593"
-          crossOrigin="anonymous"
-        ></script>
+        {/* [2026-12-18] 애드센스 광고 코드는 여기(head)에 직접 넣지 않고 화면이 다 그려진 뒤에 불러옵니다 → 아래 <AdsenseLoader />.
+            여기서 바로 불러오면 홈 화면에서 구글이 끼워 넣은 자동 광고 칸(앵커·전면 광고)이 지워졌습니다. 설명은 components/AdsenseLoader.js */}
       </head>
       <body>
         {/* [2026-11-21] 검색엔진용 사이트 소개 표(화면에는 안 보임) */}
@@ -193,6 +193,8 @@ export default function RootLayout({ children }) {
         <AnchorAdSpacer />
         {/* [2026-10-28] 전면 광고는 "테마별 종목정리" 메뉴에서만 (components/VignetteGuard.js) */}
         <VignetteGuard />
+        {/* [2026-12-18] 애드센스 광고 코드 불러오기 — 화면이 다 그려진 뒤에 (components/AdsenseLoader.js) */}
+        <AdsenseLoader />
         {/* [2026-10-28] PC 화면 양옆 빈자리 광고 (components/SideAds.js) — 구글 자동 사이드 레일 대신 */}
         <SideAds />
       </body>
