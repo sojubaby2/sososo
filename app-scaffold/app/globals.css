@@ -4745,3 +4745,20 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
   .home-top-ad .ad-wrap.ad-box { width: 970px; }
   .home-top-ad .ad-box ins { width: 970px; }
 }
+
+/* [2026-12-21] 홈 맨 위 띠 광고 2개 나란히 — 재성님: "좌 우가 너무 비는데 왼쪽 오른쪽 해서 2개 못넣나?"
+   · 화면 1560px 이상: 728×90 두 개를 나란히(가운데 정렬)
+   · 화면 2060px 이상: 970×90 두 개
+   · 그보다 좁으면: 두 번째 칸은 숨기고 예전처럼 1개(970 또는 728)
+   ★ 다시 1개로 되돌리려면 이 묶음을 통째로 지우고 app/HomeClient.js의 home-top-ad-2 줄을 지우면 됩니다. */
+.home-top-ad .home-top-ad-2 { display: none; }
+@media (min-width: 1560px) {
+  .home-top-ad { display: flex; justify-content: center; align-items: flex-start; gap: 16px; }
+  .home-top-ad .ad-wrap.ad-box { width: 728px; margin: 0 0 14px; flex: 0 0 auto; }
+  .home-top-ad .ad-wrap.ad-box.home-top-ad-2 { display: block; }
+  .home-top-ad .ad-box ins { width: 728px; }
+}
+@media (min-width: 2060px) {
+  .home-top-ad .ad-wrap.ad-box { width: 970px; }
+  .home-top-ad .ad-box ins { width: 970px; }
+}

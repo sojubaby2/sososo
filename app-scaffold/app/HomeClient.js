@@ -1490,8 +1490,12 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
         {/* [2026-12-21 추가] PC 홈 맨 위 얇은 가로 띠 광고(높이 90px) — 재성님: "홈화면 맨위에 뜨는광고 사이즈좀 좀 더 얇게 줄일수 있어? 너무 큰 느낌인데"
             구글 자동 광고(인페이지 배너)는 크기를 정할 수 없어서, 같은 자리에 크기를 정해 둔 칸을 직접 둡니다. 크기는 globals.css 맨 아래 ".home-top-ad".
             휴대폰에서는 안 나옵니다(desk-only). 광고 단위: 뉴스매매-홈상단(lib/ads.js의 AD_PLACE_SLOTS.homeTop). */}
+        {/* [2026-12-21] 재성님: "이거 좌 우가 너무 비는데 왼쪽 오른쪽 해서 2개 못넣나?"
+            → 화면이 넓으면(1560px 이상) 728×90 두 개를 나란히, 그보다 좁으면 지금처럼 가운데 1개(970 또는 728).
+              두 번째 칸은 좁은 화면에서 숨겨 두며, 숨은 칸은 광고를 요청하지 않습니다(components/AdSlot.js). 크기는 globals.css ".home-top-ad". */}
         <div className="desk-only home-top-ad">
           <AdSlot kind="display" box place="homeTop" />
+          <AdSlot kind="display" box place="homeTop" className="home-top-ad-2" />
         </div>
         {/* [2026-12-01] PC 메인 새 배치(hg2): 3칸 → 2칸. 뉴스 칸을 넓히고, 왼쪽 칸(광고 1 + 오늘의 예측)은 오른쪽 칸 맨 위로 올림.
             두 번째 광고(따라오는 광고)는 오른쪽 칸 맨 끝으로 옮김 — 아래 home-right 끝부분. 배치는 globals.css 맨 아래 "PC 메인 새 배치". */}
