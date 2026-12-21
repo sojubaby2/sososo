@@ -88,6 +88,90 @@ function Table({ title, head, rows }) {
   );
 }
 
+// [2026-12-21] 재성님: "브리핑 글씨가 너무 많은 것 같아. 글씨를 차트로 바꾸던가 표로 바꾸던가 좀 깔끔하게 한눈에 볼 수 있는 식으로"
+//   글로 길게 풀던 내용을 그림으로 옮길 수 있게 덩어리 세 가지를 더했습니다(양식 규칙은 lib/briefs.js 맨 위 "13. 한눈에 보는 양식").
+//   · line  : 시간 흐름 꺾은선(장중 지수 흐름·한 주 흐름)   { type: "line", title, unit, note, points: [{ label, value }] }  점 3~6개
+//   · flow  : 원인 → 결과 화살표 상자("왜 올랐나/내렸나")     { type: "flow", title, items: [{ head, text }] }               상자 2~4개
+//   · cards : 짧은 카드 묶음(속보가 몰린 테마·주요 뉴스)       { type: "cards", title, items: [{ tag, title, text, caution }] }
+function LineChart({ title, unit = "", note, points }) {
+  const vals = points.map((p) => p.value);
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min || 1;
+  const n = points.length;
+  // 가로 8~92%, 세로 26~78% 안에 점을 찍습니다(양 끝·위아래 숫자가 잘리지 않게 여백)
+  //   숫자는 점 위에 적되, 양옆보다 낮은 점(골짜기)은 선과 겹치지 않게 점 아래에 적습니다.
+  const xy = points.map((p, i) => ({
+    x: 8 + (n === 1 ? 42 : (i / (n - 1)) * 84),
+    y: 26 + (1 - (p.value - min) / span) * 52,
+    below: i > 0 && i < n - 1 && p.value < points[i - 1].value && p.value < points[i + 1].value,
+  }));
+  const fmt = (v) => `${v.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}${unit}`;
+  return (
+    <figure className="bf-line">
+      {title && <figcaption>{title}</figcaption>}
+      <div className="bf-line-plot" role="img" aria-label={`${title || "흐름 그림"}: ${points.map((p) => `${p.label} ${fmt(p.value)}`).join(" → ")}`}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points={xy.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {points.map((p, i) => (
+          <span key={i} className="bf-line-pt" style={{ left: `${xy[i].x}%`, top: `${xy[i].y}%` }}>
+            <i />
+            <b className={`mono ${xy[i].below ? "below" : ""}`}>{fmt(p.value)}</b>
+          </span>
+        ))}
+      </div>
+      <div className="bf-line-x" aria-hidden="true">
+        {points.map((p, i) => (
+          <span key={i} style={{ left: `${xy[i].x}%` }}>
+            {p.label}
+          </span>
+        ))}
+      </div>
+      {note && <p className="bf-fig-note">{note}</p>}
+    </figure>
+  );
+}
+
+function Flow({ title, items }) {
+  return (
+    <figure className="bf-flow">
+      {title && <figcaption>{title}</figcaption>}
+      <ol>
+        {items.map((x, i) => (
+          <li key={i}>
+            <b>{x.head}</b>
+            <span>{x.text}</span>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
+function Cards({ title, items }) {
+  return (
+    <figure className="bf-cards">
+      {title && <figcaption>{title}</figcaption>}
+      <div className="bf-cards-grid">
+        {items.map((c, i) => (
+          <div key={i} className="bf-card">
+            {c.tag && <span className="bf-card-tag">{c.tag}</span>}
+            <b className="bf-card-title">{c.title}</b>
+            {c.text && <p>{c.text}</p>}
+            {c.caution && (
+              <p className="bf-card-caution">
+                <i>조심</i>
+                {c.caution}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
 // [2026-12-18] 본문 사이 광고 자리 — 그동안 브리핑은 글 맨 끝에만 광고가 있어서(휴대폰 화면 15장 아래) 거의 안 보였습니다.
 //   글 흐름을 끊지 않게 소제목(h2) 바로 앞에만 둡니다. 긴 글(덩어리 16개 이상)은 1/3·2/3 지점에 가까운 소제목 앞 2개,
 //   짧은 글은 가운데에 가까운 소제목 앞 1개. 칼럼 본문과 같은 광고 종류(inArticle)를 씁니다.
@@ -124,6 +208,12 @@ function Body({ body, ads = false }) {
       <Bars key={i} {...b} />
     ) : b.type === "table" ? (
       <Table key={i} {...b} />
+    ) : b.type === "line" ? (
+      <LineChart key={i} {...b} />
+    ) : b.type === "flow" ? (
+      <Flow key={i} {...b} />
+    ) : b.type === "cards" ? (
+      <Cards key={i} {...b} />
     ) : (
       <p key={i}>{b.text}</p>
     ),
@@ -233,14 +323,52 @@ function ThemeCards({ themes }) {
 // [2026-12-09] 브리핑 의견 — 재성님: "뉴스를 참조해서 작성하되, 종합적 내용을 판단 후 너의 의견도 넣어서 브리핑을 할 것"
 //   기사에서 옮긴 "사실"과 섞이지 않게 따로 칸을 두고, 해석이라는 점을 밝힙니다.
 function ViewBox({ view }) {
-  if (!view?.paras?.length) return null;
+  if (!view?.title) return null;
+  // [2026-12-21] 새 양식(한눈에 보기): 긴 문단 대신 ① 방향 딱지 ② 지난 의견 채점 한 줄 ③ 좋게 보는 근거 / 걱정되는 점 두 칸 ④ 판단이 바뀌는 신호 3개.
+  //   예전 글(paras 만 있는 글)은 예전 모양 그대로 나옵니다.
+  const LOOK = { hit: "맞음", half: "절반", miss: "빗나감" };
+  const good = view.reasons?.up || [];
+  const bad = view.reasons?.down || [];
   return (
     <section className="bf-view" aria-label="브리핑 의견">
-      <p className="bf-view-kicker">브리핑 의견</p>
+      <p className="bf-view-kicker">
+        브리핑 의견
+        {view.stance?.label && <span className={`bf-view-stance ${view.stance.dir || "flat"}`}>{view.stance.label}</span>}
+      </p>
       <h2>{view.title}</h2>
-      {view.paras.map((t, i) => (
+      {view.lookback?.text && (
+        <p className="bf-view-look">
+          <span className={`bf-look ${view.lookback.result || "half"}`}>지난 의견 {LOOK[view.lookback.result] || "절반"}</span>
+          {view.lookback.text}
+        </p>
+      )}
+      {(view.paras || []).map((t, i) => (
         <p key={i}>{t}</p>
       ))}
+      {(good.length > 0 || bad.length > 0) && (
+        <div className="bf-view-cols">
+          {good.length > 0 && (
+            <div className="up">
+              <p className="bf-view-sub">좋게 보는 근거</p>
+              <ul>
+                {good.map((t, i) => (
+                  <li key={i}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {bad.length > 0 && (
+            <div className="down">
+              <p className="bf-view-sub">걱정되는 점</p>
+              <ul>
+                {bad.map((t, i) => (
+                  <li key={i}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
       {view.watch?.length > 0 && (
         <>
           <p className="bf-view-sub">이걸 보면 판단이 바뀝니다</p>

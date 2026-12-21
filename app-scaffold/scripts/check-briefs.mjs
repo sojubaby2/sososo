@@ -50,10 +50,83 @@ function checkBody(slug, name, body) {
       if (!Array.isArray(b.rows) || !b.rows.length) bad(slug, `${at} rows 없음`);
       const w = b.head?.length || b.rows?.[0]?.length;
       for (const r of b.rows || []) if (!Array.isArray(r) || r.length !== w || !r.every(isStr)) bad(slug, `${at} 표의 칸 수가 안 맞거나 빈 칸이 있음`);
+    } else if (b.type === "line") {
+      // [2026-12-21] 꺾은선(시간 흐름) — 점 3~6개
+      if (!Array.isArray(b.points) || b.points.length < 3 || b.points.length > 6) bad(slug, `${at} 꺾은선의 점(points)은 3~6개`);
+      for (const x of b.points || []) if (!isStr(x.label) || !isNum(x.value)) bad(slug, `${at} 꺾은선 점 "${x.label}" 의 value 가 숫자가 아님`);
+    } else if (b.type === "flow") {
+      // [2026-12-21] 원인 → 결과 화살표 상자 — 2~4개
+      if (!Array.isArray(b.items) || b.items.length < 2 || b.items.length > 4) bad(slug, `${at} 화살표 상자(items)는 2~4개`);
+      for (const x of b.items || []) if (!isStr(x.head) || !isStr(x.text)) bad(slug, `${at} 화살표 상자에 head/text 없음`);
+    } else if (b.type === "cards") {
+      // [2026-12-21] 짧은 카드 묶음 — 1~4장
+      if (!Array.isArray(b.items) || !b.items.length || b.items.length > 4) bad(slug, `${at} 카드(items)는 1~4장`);
+      for (const x of b.items || []) if (!isStr(x.title)) bad(slug, `${at} 카드에 title 없음`);
     } else {
       bad(slug, `${at} 알 수 없는 type "${b.type}"`);
     }
   }
+}
+
+// [2026-12-21] "한눈에 보기" 양식 검사 — 글자 수 한도. 넘으면 글을 줄이거나 표·그림으로 옮겨야 합니다.
+function checkCompact(slug, b) {
+  const max = (what, v, n) => {
+    if (typeof v === "string" && v.length > n) bad(slug, `${what} 이(가) ${v.length}자 — ${n}자 이하로 줄일 것`);
+  };
+  max("lead", b.lead, 130);
+  (b.points || []).forEach((t, i) => max(`points[${i}]`, t, 70));
+  max("fear.note", b.fear?.note, 80);
+  max("review", b.review, 120);
+  const all = [...(b.body || []), ...(b.after || [])];
+  const count = (t) => all.filter((x) => x.type === t).length;
+  if (count("p") > 4) bad(slug, `문단(p)이 ${count("p")}개 — 4개 이하(나머지는 표·그림·카드로)`);
+  if (count("ul") > 2) bad(slug, `글머리 목록(ul)이 ${count("ul")}개 — 2개 이하`);
+  if (count("h2") > 6) bad(slug, `소제목(h2)이 ${count("h2")}개 — 6개 이하`);
+  for (const [i, x] of all.entries()) {
+    const at = `본문[${i}] ${x.type}`;
+    if (x.type === "p") max(at, x.text, 150);
+    if (x.type === "h2") max(at, x.text, 40);
+    if (x.type === "ul") {
+      if (x.items.length > 4) bad(slug, `${at} 항목이 ${x.items.length}개 — 4개 이하`);
+      x.items.forEach((t) => max(`${at} 항목`, t, 80));
+    }
+    max(`${at} note`, x.note, 80);
+    max(`${at} title`, x.title, 45);
+    if (x.type === "stats") {
+      if (x.items.length > 4) bad(slug, `${at} 타일이 ${x.items.length}개 — 4개 이하`);
+      for (const k of x.items) {
+        max(`${at} label`, k.label, 18);
+        max(`${at} change`, k.change, 24);
+      }
+    }
+    if (x.type === "table") {
+      if (x.rows.length > 6) bad(slug, `${at} 줄이 ${x.rows.length}개 — 6줄 이하`);
+      for (const r of x.rows) for (const c of r) max(`${at} 칸`, c, 45);
+    }
+    if (x.type === "flow") for (const k of x.items) (max(`${at} head`, k.head, 16), max(`${at} text`, k.text, 50));
+    if (x.type === "cards")
+      for (const k of x.items) (max(`${at} tag`, k.tag, 12), max(`${at} title`, k.title, 40), max(`${at} text`, k.text, 90), max(`${at} caution`, k.caution, 70));
+    if (x.type === "line") for (const k of x.points) max(`${at} label`, k.label, 10);
+  }
+  if (!all.some((x) => ["line", "flow", "cards"].includes(x.type))) bad(slug, "꺾은선(line)·화살표 상자(flow)·카드(cards) 가운데 하나는 넣을 것");
+  for (const t of b.themes || []) (max(`테마 ${t.name} us`, t.us, 90), max(`테마 ${t.name} kr`, t.kr, 90), max(`테마 ${t.name} caution`, t.caution, 90));
+  const v = b.view || {};
+  max("view.title", v.title, 50);
+  if (v.paras && (v.paras.length > 1 || !v.paras.every(isStr))) bad(slug, "view.paras 는 0~1개(새 양식은 문단 대신 reasons 를 씀)");
+  (v.paras || []).forEach((t) => max("view.paras", t, 160));
+  if (!v.stance || !isStr(v.stance.label) || !["up", "down", "flat"].includes(v.stance.dir)) bad(slug, "view.stance { dir: up/down/flat, label } 없음");
+  max("view.stance.label", v.stance?.label, 16);
+  if (v.lookback) {
+    if (!["hit", "half", "miss"].includes(v.lookback.result) || !isStr(v.lookback.text)) bad(slug, "view.lookback 은 { result: hit/half/miss, text }");
+    max("view.lookback.text", v.lookback.text, 90);
+  }
+  for (const side of ["up", "down"]) {
+    const list = v.reasons?.[side];
+    if (!Array.isArray(list) || !list.length || list.length > 3 || !list.every(isStr)) bad(slug, `view.reasons.${side} 는 1~3줄`);
+    (list || []).forEach((t) => max(`view.reasons.${side}`, t, 45));
+  }
+  if (!Array.isArray(v.watch) || !v.watch.length || v.watch.length > 3) bad(slug, "view.watch 는 1~3줄");
+  (v.watch || []).forEach((t) => max("view.watch", t, 45));
 }
 
 if (!Array.isArray(briefs) || !briefs.length) {
@@ -94,9 +167,14 @@ for (const b of briefs) {
       if (!isStr(t.us) || !isStr(t.kr) || !isStr(t.caution)) bad(slug, `테마 "${t.name}" 에 us/kr/caution 중 빠진 것이 있음`);
     }
   }
+  // [2026-12-21] "한눈에 보기" 양식(v: 2) — 재성님: "글씨가 너무 많은 것 같아. 차트나 표로 깔끔하게 한눈에"
+  //   2026-12-22 이후 글은 반드시 v: 2 로 쓰고, 아래 글자 수 한도를 지켜야 합니다(lib/briefs.js 맨 위 13번 규칙과 같은 숫자).
+  if (b.date >= "2026-12-22" && b.v !== 2) bad(slug, "2026-12-22 이후 글은 v: 2(한눈에 보기 양식)로 써야 함");
+  if (b.v === 2) checkCompact(slug, b);
   // 2026-12-10 이후 글은 의견·그림이 반드시 있어야 함(그 전 글은 양식이 생기기 전)
   if (b.date >= "2026-12-10") {
-    if (!b.view || !isStr(b.view.title) || !Array.isArray(b.view.paras) || !b.view.paras.length || !b.view.paras.every(isStr)) bad(slug, "view(브리핑 의견)가 없거나 비어 있음");
+    const viewOk = b.v === 2 ? b.view && isStr(b.view.title) : b.view && isStr(b.view.title) && Array.isArray(b.view.paras) && b.view.paras.length && b.view.paras.every(isStr);
+    if (!viewOk) bad(slug, "view(브리핑 의견)가 없거나 비어 있음");
     if (b.view?.watch && !b.view.watch.every(isStr)) bad(slug, "view.watch 에 빈 칸이 있음");
     const all = [...(b.body || []), ...(b.after || [])];
     if (!all.some((x) => x.type === "stats")) bad(slug, "숫자 타일(stats)이 없음");
