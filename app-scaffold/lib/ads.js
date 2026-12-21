@@ -48,6 +48,7 @@ export const AD_PLACE_SLOTS = {
   homeSide: "6762360523", // 뉴스매매-홈좌측 — PC 홈 왼쪽 칸 광고 2개(app/HomeClient.js)
   homeFeedPc: "3483947720", // 뉴스매매-홈속보PC — PC 홈 속보 목록 사이 가로 띠(app/HomeClient.js)
   sideRail: "8872005772", // 뉴스매매-양옆 — 종목·브리핑·칼럼 등 PC 화면 양옆 빈자리 광고(components/SideAds.js)
+  homeTop: "7335014087", // 뉴스매매-홈상단 — [2026-12-21] PC 홈 맨 위 얇은 가로 띠(970×90 / 728×90, app/HomeClient.js)
 };
 
 // 화면 아래 이만큼(px) 앞까지 내려왔을 때 광고를 미리 불러옵니다.
