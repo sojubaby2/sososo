@@ -4733,3 +4733,15 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
    이름이 길면 "코스피 (오전 11시 …"처럼 잘렸습니다. → 이름·덧붙임 글을 자르지 않고 줄바꿈. */
 .np-brief-fig:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .np-brief-fig-lb, .np-brief-fig-sub { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.4; }
+
+/* [2026-12-21] PC 홈 맨 위 얇은 가로 띠 광고(app/HomeClient.js의 .home-top-ad)
+   높이는 항상 90px. 폭은 화면이 넓으면 970px, 좁으면 728px.
+   광고가 뜨기 전에도 자리(90px)를 미리 잡아 화면이 밀리지 않게 하고, 채울 광고가 없으면 칸째로 사라집니다(.ad-wrap 규칙). */
+.home-top-ad .ad-wrap.ad-box { width: 728px; max-width: 100%; margin: 0 auto 14px; }
+.home-top-ad .ad-box ins { width: 728px; height: 90px; }
+.home-top-ad .ad-label { display: block; visibility: hidden; }
+.home-top-ad .ad-wrap:has(ins[data-ad-status="filled"]) .ad-label { visibility: visible; }
+@media (min-width: 1040px) {
+  .home-top-ad .ad-wrap.ad-box { width: 970px; }
+  .home-top-ad .ad-box ins { width: 970px; }
+}

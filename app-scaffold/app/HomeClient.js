@@ -1487,6 +1487,12 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
           <ThemeRadar items={items} onOpen={openThemeShorts} goText={MOBILE_FEED === "shorts" ? "넘겨보기" : "모아보기"} />
         </div>
 
+        {/* [2026-12-21 추가] PC 홈 맨 위 얇은 가로 띠 광고(높이 90px) — 재성님: "홈화면 맨위에 뜨는광고 사이즈좀 좀 더 얇게 줄일수 있어? 너무 큰 느낌인데"
+            구글 자동 광고(인페이지 배너)는 크기를 정할 수 없어서, 같은 자리에 크기를 정해 둔 칸을 직접 둡니다. 크기는 globals.css 맨 아래 ".home-top-ad".
+            휴대폰에서는 안 나옵니다(desk-only). 광고 단위: 뉴스매매-홈상단(lib/ads.js의 AD_PLACE_SLOTS.homeTop). */}
+        <div className="desk-only home-top-ad">
+          <AdSlot kind="display" box place="homeTop" />
+        </div>
         {/* [2026-12-01] PC 메인 새 배치(hg2): 3칸 → 2칸. 뉴스 칸을 넓히고, 왼쪽 칸(광고 1 + 오늘의 예측)은 오른쪽 칸 맨 위로 올림.
             두 번째 광고(따라오는 광고)는 오른쪽 칸 맨 끝으로 옮김 — 아래 home-right 끝부분. 배치는 globals.css 맨 아래 "PC 메인 새 배치". */}
         <div className="home-grid hg2">
