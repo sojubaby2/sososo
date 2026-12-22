@@ -4824,3 +4824,51 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 @media (min-width: 761px) { .bf-stats:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* 그림 아래 덧붙임 글은 작게(본문 글자 크기를 따라가 커 보이던 것) */
 .legal-page .bf-body .bf-fig-note, .legal-page .bf-article .bf-fig-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-soft); }
+
+/* ─────────────────────────────────────────────────────────────
+   [2026-12-22] 브리핑 판 모양 — 재성님: "브리핑 화면이 이런 식으로 한눈에 싹 들어오면 좋을 것 같은데"
+   새 양식(v: 2) 글만: 화면을 넓게 쓰고, 칸(패널)을 PC에서 2줄로 나란히 놓습니다(components/ManualBrief.js 의 BoardArticle).
+   휴대폰(760px 이하)에서는 칸이 한 줄로 쌓입니다. 예전 글은 그대로입니다.
+   ★ 되돌리려면 ManualBrief.js 의 "if (brief.v === 2) return <BoardArticle" 한 줄을 지우면 예전 세로 모양으로 돌아갑니다.
+   ───────────────────────────────────────────────────────────── */
+@media (min-width: 1000px) {
+  .legal-page.bf-page:has(.bf-article.v2) { max-width: 1180px; }
+  .bf-article.v2 .bf-board { columns: 2; column-gap: 14px; }
+  .legal-page .bf-article.v2 .bf-sources ul { columns: 2; column-gap: 28px; }
+  .legal-page .bf-article.v2 .bf-sources li { break-inside: avoid; }
+  .bf-article.v2 > .bf-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.legal-page .bf-article.v2 .bf-title { font-size: 26px; line-height: 1.35; }
+.legal-page .bf-article.v2 .bf-lead { margin-bottom: 14px; }
+.bf-article.v2 > .bf-stats { margin: 0 0 14px; }
+.bf-article.v2 .bf-board { margin: 0; }
+.bf-article.v2 .bf-board > * { break-inside: avoid; margin: 0 0 14px; }
+.bf-article.v2 .bf-panel { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.legal-page .bf-article.v2 .bf-panel > h2, .legal-page .bf-article.v2 .bf-themes > h2 { margin: 0 0 12px; padding: 0; border: 0; font-size: 16px; font-weight: 800; line-height: 1.4; color: var(--ink); }
+.legal-page .bf-article.v2 .bf-panel > p { margin: 10px 0 0; font-size: 14.5px; line-height: 1.7; }
+/* 칸 안에서는 그림마다 따로 치던 테두리를 벗겨 한 덩어리로 보이게 */
+.bf-article.v2 .bf-panel .bf-bars, .bf-article.v2 .bf-panel .bf-table, .bf-article.v2 .bf-panel .bf-line { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.bf-article.v2 .bf-panel > * + .bf-bars, .bf-article.v2 .bf-panel > * + .bf-table, .bf-article.v2 .bf-panel > * + .bf-line,
+.bf-article.v2 .bf-panel > * + .bf-flow, .bf-article.v2 .bf-panel > * + .bf-cards, .bf-article.v2 .bf-panel > * + .bf-stats { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.bf-article.v2 .bf-panel > h2 + * { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+.bf-article.v2 .bf-panel .bf-flow, .bf-article.v2 .bf-panel .bf-cards { margin: 0; }
+.bf-article.v2 .bf-panel .bf-stats { margin: 0; grid-template-columns: 1fr 1fr; }
+.bf-article.v2 .bf-panel .bf-stat, .bf-article.v2 .bf-panel .bf-card, .legal-page .bf-article.v2 .bf-panel .bf-flow li { background: var(--deep); }
+.legal-page .bf-article.v2 .bf-panel .bf-flow li:last-child { background: var(--amber-tint); }
+.bf-article.v2 .bf-panel .bf-table table { min-width: 0; }
+.legal-page .bf-article.v2 .bf-panel .bf-table td, .legal-page .bf-article.v2 .bf-panel .bf-table th { padding-left: 0; }
+.bf-article.v2 .bf-panel .bf-table figcaption { padding: 0; }
+.bf-article.v2 .bf-panel .bf-bar-row { grid-template-columns: 112px 1fr 74px; padding: 3px 0; }
+.bf-article.v2 .bf-panel .bf-cards-grid { grid-template-columns: 1fr; }
+.legal-page .bf-article.v2 .bf-panel .bf-points { margin: 0; padding: 0; border: 0; background: none; }
+.bf-article.v2 .bf-board > .bf-fear { margin: 0 0 14px; }
+.bf-article.v2 .bf-board > .bf-themes { margin: 0 0 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); break-inside: auto; }
+.legal-page .bf-article.v2 .bf-themes li { background: var(--deep); break-inside: avoid; }
+.bf-article.v2 .bf-board > .bf-review { border-left: 1px solid var(--border); }
+.bf-article.v2 .bf-view { margin-top: 4px; }
+.bf-article.v2 > .ad-wrap { margin-top: 4px; }
+@media (max-width: 760px) {
+  .legal-page .bf-article.v2 .bf-title { font-size: 21px; }
+  .bf-article.v2 .bf-panel { padding: 14px 14px; }
+  .bf-article.v2 .bf-panel .bf-bar-row { grid-template-columns: 92px 1fr 66px; }
+}

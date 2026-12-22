@@ -384,7 +384,99 @@ function ViewBox({ view }) {
   );
 }
 
+// [2026-12-22] 재성님(다른 서비스의 한 장짜리 시황 화면을 보여 주며): "브리핑 화면이 이런 식으로 한눈에 싹 들어오면 좋을 것 같은데"
+//   새 양식(v: 2) 글은 위에서 아래로 길게 늘어놓지 않고 "판" 모양으로 보여 줍니다.
+//   ① 맨 위: 제목 + 숫자 타일 한 줄(본문의 첫 stats 를 끌어올림)
+//   ② 가운데: 칸(패널)들을 PC에서 2줄로 나란히 — "한눈에 보기"(points) · 공포지수 · 소제목(h2)마다 한 칸 · 주목 테마
+//   ③ 맨 아래: 브리핑 의견(가로 전체) · 출처
+//   글 쓰는 양식(lib/briefs.js)은 그대로이고 보여 주는 모양만 바뀝니다. 예전 글(v 없음)은 예전 모양 그대로입니다.
+//   모양은 globals.css 맨 아래 "[2026-12-22] 브리핑 판 모양". 휴대폰에서는 칸이 한 줄로 쌓입니다.
+function sectionsOf(body) {
+  const out = [];
+  let cur = { title: null, blocks: [] };
+  for (const b of body) {
+    if (b.type === "h2") {
+      if (cur.title || cur.blocks.length) out.push(cur);
+      cur = { title: b.text, blocks: [] };
+    } else cur.blocks.push(b);
+  }
+  if (cur.title || cur.blocks.length) out.push(cur);
+  return out.filter((x) => x.blocks.length);
+}
+
+function BoardArticle({ brief, withTitleLink }) {
+  const topIdx = brief.body.findIndex((b) => b.type === "stats");
+  const top = topIdx >= 0 ? brief.body[topIdx] : null;
+  const sections = sectionsOf(brief.body.filter((_, i) => i !== topIdx));
+  return (
+    <article className="bf-article v2">
+      <p className="bf-kicker">
+        <span className={`bf-kind ${brief.kind}`}>{KIND_LABEL[brief.kind]}</span>
+        <BriefNewTag date={brief.date} />
+        <time dateTime={brief.date}>{briefDateText(brief.date)}</time>
+      </p>
+      {withTitleLink ? (
+        <h2 className="bf-title">
+          <Link href={briefPath(brief)}>{brief.title}</Link>
+        </h2>
+      ) : (
+        <h1 className="bf-title">{brief.title}</h1>
+      )}
+      <p className="bf-lead">{brief.lead}</p>
+      {top && <Stats {...top} />}
+      <div className="bf-board">
+        <section className="bf-panel" aria-label="한눈에 보기">
+          <h2>한눈에 보기</h2>
+          <ul className="bf-points">
+            {brief.points.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        </section>
+        <FearBox fear={brief.fear} />
+        {sections.map((sec, i) => (
+          <section key={i} className="bf-panel bf-body">
+            {sec.title && <h2>{sec.title}</h2>}
+            <Body body={sec.blocks} />
+          </section>
+        ))}
+        <ThemeCards themes={brief.themes} />
+        {brief.review && (
+          <section className="bf-panel bf-review" aria-label="전날 돌아보기">
+            <h2>어제 꼽은 테마는 어땠나</h2>
+            <p>{brief.review}</p>
+          </section>
+        )}
+      </div>
+      <AdSlot kind="inArticle" />
+      <ViewBox view={brief.view} />
+      {brief.after?.length > 0 && (
+        <div className="bf-body">
+          <Body body={brief.after} />
+        </div>
+      )}
+      <section className="bf-sources" aria-label="출처">
+        <h2>출처</h2>
+        <ul>
+          {brief.sources.map((s) => (
+            <li key={s.url}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer nofollow">
+                {s.name} · {s.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="bf-note">
+          지수·등락률·수급 숫자는 위 기사에 실린 내용을 옮긴 것입니다. 집계 시점에 따라 기사마다 조금씩 다를 수 있습니다. 투자 권유가 아닌 참고
+          자료이며, 투자 판단과 책임은 본인에게 있습니다.
+        </p>
+      </section>
+    </article>
+  );
+}
+
 export function BriefArticle({ brief, withTitleLink = false }) {
+  if (brief.v === 2) return <BoardArticle brief={brief} withTitleLink={withTitleLink} />;
   return (
     <article className="bf-article">
       <p className="bf-kicker">
