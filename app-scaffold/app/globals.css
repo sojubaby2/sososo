@@ -4833,7 +4833,11 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
    ───────────────────────────────────────────────────────────── */
 @media (min-width: 1000px) {
   .legal-page.bf-page:has(.bf-article.v2) { max-width: 1180px; }
-  .bf-article.v2 .bf-board { columns: 2; column-gap: 14px; }
+  /* [2026-12-22] 두 줄을 직접 나눠 담습니다(예전: columns 로 순서대로만 채워 한쪽 아래가 비던 것). 짧은 줄의 마지막 칸은 아래로 늘려 끝을 맞춤 */
+  .bf-article.v2 .bf-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+  .bf-article.v2 .bf-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .bf-article.v2 .bf-col > .bf-cell:last-child { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .bf-article.v2 .bf-col > .bf-cell:last-child > * { flex: 1 1 auto; }
   .legal-page .bf-article.v2 .bf-sources ul { columns: 2; column-gap: 28px; }
   .legal-page .bf-article.v2 .bf-sources li { break-inside: avoid; }
   .bf-article.v2 > .bf-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -4841,8 +4845,14 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 .legal-page .bf-article.v2 .bf-title { font-size: 26px; line-height: 1.35; }
 .legal-page .bf-article.v2 .bf-lead { margin-bottom: 14px; }
 .bf-article.v2 > .bf-stats { margin: 0 0 14px; }
-.bf-article.v2 .bf-board { margin: 0; }
-.bf-article.v2 .bf-board > * { break-inside: avoid; margin: 0 0 14px; }
+.bf-article.v2 .bf-board { margin-bottom: 14px; }
+@media (max-width: 999px) {
+  /* 좁은 화면: 줄 구분 없이 원래 순서(order)대로 한 줄로 */
+  .bf-article.v2 .bf-board { display: flex; flex-direction: column; gap: 14px; }
+  .bf-article.v2 .bf-col { display: contents; }
+}
+.bf-article.v2 .bf-cell { min-width: 0; }
+.bf-article.v2 .bf-cell > * { margin: 0; }
 .bf-article.v2 .bf-panel { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .legal-page .bf-article.v2 .bf-panel > h2, .legal-page .bf-article.v2 .bf-themes > h2 { margin: 0 0 12px; padding: 0; border: 0; font-size: 16px; font-weight: 800; line-height: 1.4; color: var(--ink); }
 .legal-page .bf-article.v2 .bf-panel > p { margin: 10px 0 0; font-size: 14.5px; line-height: 1.7; }
@@ -4861,10 +4871,10 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 .bf-article.v2 .bf-panel .bf-bar-row { grid-template-columns: 112px 1fr 74px; padding: 3px 0; }
 .bf-article.v2 .bf-panel .bf-cards-grid { grid-template-columns: 1fr; }
 .legal-page .bf-article.v2 .bf-panel .bf-points { margin: 0; padding: 0; border: 0; background: none; }
-.bf-article.v2 .bf-board > .bf-fear { margin: 0 0 14px; }
-.bf-article.v2 .bf-board > .bf-themes { margin: 0 0 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); break-inside: auto; }
+.bf-article.v2 .bf-cell > .bf-fear { margin: 0; }
+.bf-article.v2 .bf-cell > .bf-themes { margin: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); break-inside: auto; }
 .legal-page .bf-article.v2 .bf-themes li { background: var(--deep); break-inside: avoid; }
-.bf-article.v2 .bf-board > .bf-review { border-left: 1px solid var(--border); }
+.bf-article.v2 .bf-cell > .bf-review { border-left: 1px solid var(--border); }
 .bf-article.v2 .bf-view { margin-top: 4px; }
 .bf-article.v2 > .ad-wrap { margin-top: 4px; }
 @media (max-width: 760px) {

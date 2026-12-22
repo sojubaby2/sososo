@@ -404,10 +404,88 @@ function sectionsOf(body) {
   return out.filter((x) => x.blocks.length);
 }
 
+// 칸 높이 어림(픽셀). 정확할 필요는 없고 두 줄 길이를 비슷하게 맞추는 데만 씁니다. PC 칸 폭(약 500px)에서 실제로 재 본 값에 맞췄습니다.
+const lines = (t, per) => Math.max(1, Math.ceil(String(t || "").length / per));
+const noteH = (note) => (note ? 10 + lines(note, 52) * 18 : 0);
+function blockHeight(b) {
+  if (b.type === "p") return lines(b.text, 40) * 25;
+  if (b.type === "ul") return b.items.reduce((a, t) => a + lines(t, 38) * 25 + 6, 0);
+  if (b.type === "stats") return Math.ceil(b.items.length / 2) * 96;
+  if (b.type === "bars") return 30 + b.items.length * 27 + noteH(b.note);
+  if (b.type === "table") return (b.title ? 30 : 0) + 40 + b.rows.reduce((a, r) => a + 20 + Math.max(...r.map((c) => lines(c, 20))) * 20, 0) + noteH(b.note);
+  if (b.type === "line") return 215 + noteH(b.note);
+  if (b.type === "flow") return (b.title ? 30 : 0) + 30 + Math.max(...b.items.map((x) => lines(x.head, Math.floor(30 / b.items.length)) * 22 + lines(x.text, Math.floor(34 / b.items.length)) * 20));
+  if (b.type === "cards") return (b.title ? 30 : 0) + b.items.reduce((a, c) => a + 54 + lines(c.title, 30) * 22 + lines(c.text, 40) * 21 + (c.caution ? 26 + lines(c.caution, 38) * 20 : 0), 0);
+  return 40;
+}
+// 칸 하나 = 위아래 여백·소제목(66) + 덩어리들 + 덩어리 사이 줄(33씩)
+const panelHeight = (blocks) => 66 + blocks.reduce((a, b) => a + blockHeight(b), 0) + Math.max(0, blocks.length - 1) * 33;
+// 두 줄 길이 차이가 가장 작아지게 칸을 나눕니다(칸이 10개 안팎이라 모든 경우를 다 따져 봅니다). 첫 칸("한눈에 보기")은 항상 왼쪽 위.
+function boardColumns(cells) {
+  const n = cells.length;
+  let best = 0;
+  let bestDiff = Infinity;
+  for (let mask = 0; mask < 1 << Math.min(n, 14); mask += 2) {
+    let d = 0;
+    for (let i = 0; i < n; i++) d += (mask >> i) & 1 ? -(cells[i].h + 14) : cells[i].h + 14;
+    if (Math.abs(d) < bestDiff) {
+      bestDiff = Math.abs(d);
+      best = mask;
+    }
+  }
+  return [cells.filter((_, i) => !((best >> i) & 1)), cells.filter((_, i) => (best >> i) & 1)];
+}
+
 function BoardArticle({ brief, withTitleLink }) {
   const topIdx = brief.body.findIndex((b) => b.type === "stats");
   const top = topIdx >= 0 ? brief.body[topIdx] : null;
   const sections = sectionsOf(brief.body.filter((_, i) => i !== topIdx));
+  // [2026-12-22] 재성님: "PC로 봤을 때 좀 내려 보면 좌측이 휑 비어 있어" — 칸을 순서대로만 채우면 한쪽 줄이 먼저 끝나 아래가 비었습니다.
+  //   칸마다 대략의 높이를 어림해서 "지금 더 짧은 줄"에 다음 칸을 넣어 두 줄 길이를 맞춥니다(boardColumns).
+  //   그래도 남는 차이는 짧은 줄의 마지막 칸을 아래로 늘려 메웁니다(globals.css ".bf-col > .bf-cell:last-child").
+  //   휴대폰에서는 줄 구분 없이 원래 순서(order)대로 한 줄로 쌓입니다.
+  const cells = [
+    {
+      h: 66 + brief.points.reduce((a, t) => a + lines(t, 40) * 22 + 11, 0),
+      el: (
+        <section className="bf-panel" aria-label="한눈에 보기">
+          <h2>한눈에 보기</h2>
+          <ul className="bf-points">
+            {brief.points.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        </section>
+      ),
+    },
+    Number.isFinite(brief.fear?.vix?.value) ? { h: 160, el: <FearBox fear={brief.fear} /> } : null,
+    ...sections.map((sec) => ({
+      h: panelHeight(sec.blocks),
+      el: (
+        <section className="bf-panel bf-body">
+          {sec.title && <h2>{sec.title}</h2>}
+          <Body body={sec.blocks} />
+        </section>
+      ),
+    })),
+    brief.themes?.length
+      ? { h: 110 + brief.themes.reduce((a, t) => a + 84 + (lines(t.us, 34) + lines(t.kr, 34) + lines(t.caution, 34)) * 25, 0), el: <ThemeCards themes={brief.themes} /> }
+      : null,
+    brief.review
+      ? {
+          h: 80 + lines(brief.review, 40) * 25,
+          el: (
+            <section className="bf-panel bf-review" aria-label="전날 돌아보기">
+              <h2>어제 꼽은 테마는 어땠나</h2>
+              <p>{brief.review}</p>
+            </section>
+          ),
+        }
+      : null,
+  ]
+    .filter(Boolean)
+    .map((x, i) => ({ ...x, i }));
+  const cols = boardColumns(cells);
   return (
     <article className="bf-article v2">
       <p className="bf-kicker">
@@ -425,30 +503,20 @@ function BoardArticle({ brief, withTitleLink }) {
       <p className="bf-lead">{brief.lead}</p>
       {top && <Stats {...top} />}
       <div className="bf-board">
-        <section className="bf-panel" aria-label="한눈에 보기">
-          <h2>한눈에 보기</h2>
-          <ul className="bf-points">
-            {brief.points.map((t, i) => (
-              <li key={i}>{t}</li>
+        {cols.map((col, c) => (
+          <div key={c} className="bf-col">
+            {col.map((x) => (
+              <div key={x.i} className="bf-cell" style={{ order: x.i }} data-est={x.h}>
+                {x.el}
+              </div>
             ))}
-          </ul>
-        </section>
-        <FearBox fear={brief.fear} />
-        {sections.map((sec, i) => (
-          <section key={i} className="bf-panel bf-body">
-            {sec.title && <h2>{sec.title}</h2>}
-            <Body body={sec.blocks} />
-          </section>
+          </div>
         ))}
-        <ThemeCards themes={brief.themes} />
-        {brief.review && (
-          <section className="bf-panel bf-review" aria-label="전날 돌아보기">
-            <h2>어제 꼽은 테마는 어땠나</h2>
-            <p>{brief.review}</p>
-          </section>
-        )}
       </div>
-      <AdSlot kind="inArticle" />
+      {/* [2026-12-22] 재성님: "모바일로 보면 중간중간 광고가 너무 많고" → 이 자리 광고는 PC에서만 냅니다(휴대폰에서는 글 맨 끝 광고 하나만 직접 넣음). */}
+      <div className="desk-only">
+        <AdSlot kind="inArticle" />
+      </div>
       <ViewBox view={brief.view} />
       {brief.after?.length > 0 && (
         <div className="bf-body">

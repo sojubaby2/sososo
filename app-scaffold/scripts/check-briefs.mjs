@@ -108,6 +108,27 @@ function checkCompact(slug, b) {
       for (const k of x.items) (max(`${at} tag`, k.tag, 12), max(`${at} title`, k.title, 40), max(`${at} text`, k.text, 90), max(`${at} caution`, k.caution, 70));
     if (x.type === "line") for (const k of x.points) max(`${at} label`, k.label, 10);
   }
+  // [2026-12-22] 재성님(채점 표 3줄 중 2줄이 "채점하지 못했습니다"인 것을 보고): "이것도 어설프게 할 거면 빼던가 제대로 하던가"
+  //   표·타일·카드·화살표 상자·요약·의견·그림 덧붙임에는 "확인 못 함 / 채점하지 못함 / 기사에 없음" 같은 빈 줄을 싣지 않습니다.
+  //   확인된 것만 싣고, 못 찾은 줄은 빼고, 남는 줄이 없으면 그 표나 칸을 통째로 뺍니다(lib/briefs.js 맨 위 14번).
+  const EMPTY = /확인(하지|을)?\s*못|채점(하지|을)?\s*못|찾지\s*못|기사에\s*(없|나오지|실리지)|숫자\s*없음|알 수 없/;
+  // 이 규칙이 생기기 전에 올라간 글(12월 22일 장전까지)은 그대로 둡니다. 12월 22일 장중 글부터 검사합니다.
+  const strict = b.date > "2026-12-22" || (b.date === "2026-12-22" && b.kind !== "pre");
+  const noEmpty = (what, v) => {
+    if (strict && typeof v === "string" && EMPTY.test(v)) bad(slug, `${what} 에 빈 줄("${v.slice(0, 24)}…") — 확인된 것만 싣고 이 줄은 뺄 것`);
+  };
+  (b.points || []).forEach((t, i) => noEmpty(`points[${i}]`, t));
+  for (const [i, x] of all.entries()) {
+    const at = `본문[${i}] ${x.type}`;
+    noEmpty(`${at} note`, x.note);
+    if (x.type === "stats") for (const k of x.items) (noEmpty(`${at} 타일`, k.value), noEmpty(`${at} 타일`, k.change));
+    if (x.type === "table") for (const r of x.rows) for (const c of r) noEmpty(`${at} 칸`, c);
+    if (x.type === "flow") for (const k of x.items) noEmpty(`${at} 상자`, k.text);
+    if (x.type === "cards") for (const k of x.items) (noEmpty(`${at} 카드`, k.text), noEmpty(`${at} 카드`, k.title));
+    if (strict && x.type === "table" && x.rows.length < 2) bad(slug, `${at} 줄이 1개뿐 — 표 대신 한 문장으로 쓰거나 뺄 것`);
+  }
+  for (const side of ["up", "down"]) (b.view?.reasons?.[side] || []).forEach((t) => noEmpty(`view.reasons.${side}`, t));
+  noEmpty("view.lookback", b.view?.lookback?.text);
   if (!all.some((x) => ["line", "flow", "cards"].includes(x.type))) bad(slug, "꺾은선(line)·화살표 상자(flow)·카드(cards) 가운데 하나는 넣을 것");
   for (const t of b.themes || []) (max(`테마 ${t.name} us`, t.us, 90), max(`테마 ${t.name} kr`, t.kr, 90), max(`테마 ${t.name} caution`, t.caution, 90));
   const v = b.view || {};
