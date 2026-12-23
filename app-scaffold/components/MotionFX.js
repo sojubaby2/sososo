@@ -49,6 +49,10 @@ const REVEAL_SELECTORS = [
 //   마우스를 움직일 때마다(초당 60~120번) 새 움직임을 만들어서 메뉴 위에서 화면이 끊겼고,
 //   누르려는 단추가 움직여서 누르는 느낌도 둔했습니다. 아래 "가벼운 버전으로 바꾼 것"도 같은 날 같이 고침.
 
+// [2026-12-22] React가 아직 넘겨받지 않은 조각은 건드리지 않습니다. 브리핑처럼 나눠서 들어오는 화면에서, 넘겨받기 전에
+//   로고 글자 모양을 바꿔 놓으면 "처음 받은 화면과 다르다"며 오류가 났습니다. React가 넘겨받은 조각에는 이 표시가 붙습니다.
+const ready = (el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export default function MotionFX() {
@@ -73,15 +77,24 @@ export default function MotionFX() {
     } catch {}
 
     // 2) 로고 등장 — "뉴" 글자가 통통 튀고, 옆 설명이 미끄러져 들어옴 (Anime.js, 방문마다 한 번)
-    try {
+    let brandTimer = 0;
+    const brand = (left) => {
+     try {
       const first = document.querySelector(".site-header .brand-name > span");
+      if (first && !ready(first)) {
+        if (left > 0) brandTimer = setTimeout(() => brand(left - 1), 250);
+        return;
+      }
       if (first && !sessionStorage.getItem("fx-brand")) {
         sessionStorage.setItem("fx-brand", "1");
         first.style.display = "inline-block";
         animeAnimate(first, { scale: [0.3, 1], rotate: [-25, 0], duration: 900, ease: "outElastic(1, .55)" });
         animeAnimate(".site-header .brand-tag", { opacity: [0, 1], translateX: [-8, 0], duration: 600, delay: 250, ease: "outExpo" });
       }
-    } catch {}
+     } catch {}
+    };
+    brand(12);
+    cleanups.push(() => clearTimeout(brandTimer));
 
     // 3) (2026-11-10 삭제) 마우스를 따라 카드 위에 빛이 번지던 효과 — 재성님: "PC에서 마우스 따라서 번지는 효과 없애줘"
     // 4) (2026-11-17 삭제) 자석 단추 — 위 설명 참고
@@ -111,6 +124,7 @@ export default function MotionFX() {
     const stops = [];
     let groupQueue = [];
     let groupTimer = 0;
+    let waiting = false; // 아직 넘겨받지 않은 조각이 있었는지
 
     // 화면에 들어오는 순간 여러 개가 동시에 들어오면 차례로(0.06초 간격) 떠오르게
     const flushGroup = () => {
@@ -130,6 +144,10 @@ export default function MotionFX() {
 
     const prepare = (el) => {
       if (seen.has(el)) return;
+      if (!ready(el)) {
+        waiting = true;
+        return;
+      }
       seen.add(el);
       const r = el.getBoundingClientRect();
       // 이미 보이는 자리(첫 화면)면 건드리지 않음 — 깜빡임 방지
@@ -147,10 +165,15 @@ export default function MotionFX() {
       stops.push(stop);
     };
 
+    let retry = 0;
+    let tries = 0;
     const scan = () => {
+      waiting = false;
       try {
         document.querySelectorAll(REVEAL_SELECTORS).forEach(prepare);
       } catch {}
+      clearTimeout(retry);
+      if (waiting && tries++ < 8) retry = setTimeout(scan, 300);
     };
 
     // 새 속보(빨갛게 번쩍이는 줄)가 위에 끼어들 때 — 왼쪽에서 탄력 있게 미끄러져 들어옴
@@ -208,6 +231,7 @@ export default function MotionFX() {
       clearTimeout(t1);
       clearTimeout(groupTimer);
       clearTimeout(pending);
+      clearTimeout(retry);
       mo.disconnect();
       stops.forEach((s) => s?.());
       try {

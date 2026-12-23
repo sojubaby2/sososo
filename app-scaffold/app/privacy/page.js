@@ -46,7 +46,7 @@ export default function PrivacyPage() {
         <h2>3. 서비스 운영에 사용되는 외부 인프라</h2>
         <p>본 서비스는 아래와 같은 외부 서비스를 이용해 운영되며, 각 서비스의 정책에 따라 접속 로그 등이 처리될 수 있습니다.</p>
         <ul>
-          <li>Vercel — 웹사이트 호스팅</li>
+          <li>Cloudflare — 웹사이트 호스팅</li>
           <li>Upstash — 데이터 저장(뉴스·종목 매칭 결과)</li>
           <li>네이버(NAVER API HUB) — 뉴스 검색 데이터 제공</li>
           <li>공공데이터포털(한국투자증권 Open API 등) — 주식 시세 데이터 제공</li>

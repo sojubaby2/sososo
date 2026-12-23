@@ -39,6 +39,7 @@
 //   ★ 컴퓨터에서 "움직임 줄이기"를 켜둔 사람에게는 자막이 흐르지 않고
 //     첫 제목만 가만히 보입니다.
 
+import { useNow } from "../lib/homeBoot";
 import { Fragment, useEffect, useState } from "react";
 import { ChevronRight, AlertTriangle, ShieldAlert, ExternalLink } from "lucide-react";
 import StockChip from "./StockChip";
@@ -211,11 +212,7 @@ const DENSE_AD_EVERY = 8;
 const DENSE_AD_MAX = 1;
 export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
   // "몇 분 전"을 1분마다 다시 계산하기 위한 시계
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useNow(30000); // [2026-12-22] 첫 화면은 서버와 같은 시각으로(lib/homeBoot.js)
 
   // 한 줄 목록에서 펼쳐 둔 속보들(id 묶음)
   const [open, setOpen] = useState(() => new Set());

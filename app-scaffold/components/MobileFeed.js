@@ -18,6 +18,7 @@
 // ★ 비용: 가격 그림은 종목 차트 창과 같은 자료(/api/candles, 2분 공용 저장)를 지금 보이는 카드의 종목만 받아 옵니다.
 //   나머지는 이미 화면에 있는 속보 자료로 계산합니다(추가 비용 0).
 
+import { useNow } from "../lib/homeBoot";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ExternalLink, AlertTriangle } from "lucide-react";
 import { openStockChart } from "../lib/openStockChart";
@@ -82,14 +83,7 @@ export function shortTheme(theme, max = 5) {
 export const HOT_TAGS = new Set(["단독", "속보", "긴급", "1보", "2보"]);
 
 // 1분마다 다시 그리기("3분 전" 갱신용)
-export function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
+export { useNow } from "../lib/homeBoot"; // [2026-12-22] 첫 화면은 서버와 같은 시각으로(lib/homeBoot.js)
 
 // "오늘" 속보: 가장 최근 속보와 같은 날(한국 시간). 너무 적으면(장 시작 전 등) 최근 60건.
 export function todaysOf(items) {

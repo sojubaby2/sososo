@@ -27,6 +27,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Header from "../../../components/Header";
 // [2026-10-27 추가] 애드센스 광고 칸(번호는 lib/ads.js)
+import { themePath } from "../../../lib/themeSlug"; // [2026-12-22] 테마 이름 → 그 테마 전용 페이지로 바로
 import AdSlot from "../../../components/AdSlot";
 import { StockLiveProvider, StockLivePrice, StockLiveChart, StockLiveSummary } from "../../../components/StockLive";
 import WatchStar from "../../../components/WatchStar";
@@ -174,7 +175,6 @@ export default async function StockPage({ params }) {
         )}
 
         {/* [2026-10-27] 광고 — 차트 아래 */}
-        <AdSlot />
 
         <StockLiveSummary />
 
@@ -263,6 +263,9 @@ export default async function StockPage({ params }) {
           <StockNewsList code={code} initial={news} />
         </section>
 
+        {/* [2026-12-22] 광고 자리 — 이름 바로 아래(첫 화면 절반이 광고나 빈칸이던 것)에서 "최근 속보" 뒤로 옮김 */}
+        <AdSlot />
+
         {(disc?.recent?.length > 0 || upcomingEvents.length > 0) && (
           <section className="panel stock-section">
             <h2 className="stock-h2">최근 공시</h2>
@@ -303,7 +306,7 @@ export default async function StockPage({ params }) {
             <h2 className="stock-h2">속한 테마</h2>
             <div className="chip-row">
               {dir.themes.map((t) => (
-                <Link key={t} className="chip" href={`/themes?theme=${encodeURIComponent(t)}`}>
+                <Link key={t} className="chip" href={themePath(t)} prefetch={false}>
                   <span className="dot theme" />
                   {t}
                 </Link>
@@ -326,8 +329,8 @@ export default async function StockPage({ params }) {
         )}
 
         <p className="stock-disclaimer">
-          이 페이지는 공개된 시세와 이 사이트에 들어온 속보를 정리한 참고 자료이며, 특정 종목의 매수·매도를 권하지 않습니다.
-          시세는 15~20분 지연된 값입니다.{" "}
+          이 페이지는 {SHOW_PRICES ? "공개된 시세와 이 사이트에 들어온 속보" : "공시와 이 사이트에 들어온 속보"}를 정리한 참고 자료이며, 특정 종목의 매수·매도를 권하지 않습니다.{" "}
+          {SHOW_PRICES ? "시세는 15~20분 지연된 값입니다. " : "현재가와 차트는 "}
           <a href={`https://finance.naver.com/item/main.naver?code=${code}`} target="_blank" rel="noopener noreferrer">
             네이버 증권에서 보기
           </a>

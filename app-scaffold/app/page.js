@@ -35,6 +35,7 @@
 // ---------------------------------------------------------------------------
 
 import HomeClient from "./HomeClient";
+import { latestBriefCard } from "../lib/briefLatest"; // [2026-12-22] 브리핑은 홈에 필요한 한 칸만
 import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { fetchDomesticQuotes, fetchEtfQuotes } from "../lib/quotes";
 import { US_ETF_SYMBOLS } from "../lib/usThemes";
@@ -139,7 +140,7 @@ export default async function HomePage() {
   // [2026-12-07] 시세를 끈 동안(lib/priceMode.js)에는 속보만 받아서 내보냅니다 — 야후 시세·지수·환율을 하나도 부르지 않음.
   if (!SHOW_PRICES) {
     const initialItems = await getInitialFeed();
-    return <HomeClient initialItems={initialItems} worldIndices={null} brief={null} liveQuotes={{}} strip={null} />;
+    return <HomeClient renderedAt={Date.now()} latestBrief={latestBriefCard()} initialItems={initialItems} worldIndices={null} brief={null} liveQuotes={{}} strip={null} />;
   }
 
   // 피드와 세계 지수를 동시에 받아옵니다 — 순서대로 기다리면 첫 화면이 늦어집니다.

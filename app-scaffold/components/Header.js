@@ -60,8 +60,11 @@ const ICONS = { zap: Zap, candle: CandlestickChart, layers: Layers, ticket: Tick
 let badgeCache = { at: 0, data: null };
 // [2026-11-03] 휴대폰 홈 바로가기 칸(components/MobileHome.js)도 같이 씀
 export function useNavBadges() {
-  const [data, setData] = useState(badgeCache.data);
+  // [2026-12-22] 첫 그림은 서버와 똑같이 "표시 없음"으로 — 다른 부품이 먼저 받아 둔 표시를 처음부터 그리면,
+  //   나눠서 들어오는 화면(브리핑)에서 "서버가 보낸 것과 다르다"며 화면을 통째로 다시 그렸습니다. 뜬 직후 바로 채웁니다.
+  const [data, setData] = useState(null);
   useEffect(() => {
+    if (badgeCache.data) setData(badgeCache.data);
     if (badgeCache.data && Date.now() - badgeCache.at < 5 * 60 * 1000) return;
     let alive = true;
     fetch("/api/nav-badges")

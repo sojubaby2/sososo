@@ -1295,6 +1295,13 @@ const THUMBNAILS = {
   "jesse-livermore": { Icon: TickerTapeIcon, tone: "amber" },
   "turtle-traders": { Icon: TurtleIcon, tone: "green" },
   "spread-networks-microseconds": { Icon: FiberLineIcon, tone: "up" },
+
+  // [2026-12-22 추가] 7차 5편 — 그림이 빠져 목록 맨 위 다섯 칸이 모두 같은 기본 그림이던 것
+  "ai-bubble-cisco-dotcom": { Icon: BubblePeakIcon, tone: "amber" },
+  "nvidia-export-control-toshiba-1987": { Icon: ChipFadeIcon, tone: "bad" },
+  "fomc-rate-hike-1994-bond-massacre": { Icon: CentralBankIcon, tone: "down" },
+  "quadruple-witching-option-shock-2010": { Icon: CliffDropIcon, tone: "bad" },
+  "stock-stabilization-fund-1990": { Icon: EmptyVaultIcon, tone: "green" },
 };
 
 export default function BlogThumbnail({ slug, size = "small" }) {

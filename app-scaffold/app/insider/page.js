@@ -51,7 +51,7 @@ function CompanyTable({ rows, dir }) {
   if (!rows.length) return <p className="stock-text muted">최근 7일 동안 해당하는 신고가 없습니다.</p>;
   return (
     <div className="in-wrap">
-      <table className="mk-table in-table">
+      <table className="mk-table in-table in-co">
         <thead>
           <tr>
             <th>순위</th>

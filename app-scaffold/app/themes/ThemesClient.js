@@ -146,8 +146,7 @@ function ThemeDirectory() {
     <section style={aboutSectionStyle}>
       <h2 style={aboutH2Style}>전체 테마 목록 ({THEMES.length}개)</h2>
       <p style={aboutPStyle}>
-        현재 분류해 둔 테마와 각 테마에 속한 종목입니다. 위쪽 검색창에 테마 이름을 넣으면 해당 테마의 등락률까지
-        함께 볼 수 있습니다.
+        현재 분류해 둔 테마와 각 테마에 속한 종목입니다. {SHOW_PRICES ? "위쪽 검색창에 테마 이름을 넣으면 해당 테마의 등락률까지 함께 볼 수 있습니다." : "테마 이름을 누르면 관련 종목과 최근 속보를 정리한 전용 페이지로 갑니다."}
       </p>
       <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
         {THEMES.map((t, i) => (
@@ -456,7 +455,7 @@ export default function ThemesClient() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
           <div className="search-box" style={{ marginBottom: 0 }}>
             <Search size={16} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={market === "us" ? "미국 테마·종목 검색 (예: 원전, 엔비디아, NVDA)" : "테마·종목 검색 (예: 조선 엔진, 나트륨, 한화엔진)"} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={market === "us" ? "미국 테마·종목 검색 (예: 원전, 엔비디아, NVDA)" : "테마·종목 이름 검색"} />
           </div>
           {/* [2026-11-18] 한국 | 미국 — 같은 화면에서 바꿔 보기 */}
           <div className="range-toggle market-toggle" role="tablist" aria-label="시장 선택" style={SHOW_PRICES ? undefined : { display: "none" }}>

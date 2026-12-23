@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Flame, CalendarClock } from "lucide-react";
 import { upcomingEconEvents, kstParts } from "../lib/econEvents";
 
-const FLAG = { US: "🇺🇸 미국", KR: "🇰🇷 한국" };
+const FLAG = { US: "미국", KR: "한국" }; // [2026-12-22] 국기 그림은 윈도우에서 "us"·"kr" 글자로 깨져 보여 뺌
 const pad = (n) => String(n).padStart(2, "0");
 
 function useTick(ms = 1000) {

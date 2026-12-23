@@ -24,10 +24,11 @@
 //   MobileNoPrice   — 휴대폰 "시장" 탭에서 위 칸들을 차례로 보여 줌
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Flame, FileText, CalendarDays, TrendingUp, UserCheck } from "lucide-react";
 import { upcomingEconEvents, kstParts } from "../lib/econEvents";
-import { sortedBriefs, KIND_LABEL, briefDateText, briefPath } from "../lib/briefs"; // [2026-12-09] 직접 쓴 브리핑
+import { KIND_LABEL, briefDateText, briefPath } from "../lib/briefMeta";
+import { HomeBoot, useNow } from "../lib/homeBoot"; // [2026-12-22] 최신 브리핑·첫 화면 시각 // [2026-12-09] 직접 쓴 브리핑
 import { useBriefUnseen } from "../lib/briefSeen"; // [2026-12-10] 안 읽은 새 브리핑 표시
 import { summaryLine, summaryTone, summaryWeight } from "../lib/discSummary";
 import { groupByCompany } from "../lib/insiderView";
@@ -44,14 +45,6 @@ const mdText = (iso) => {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${WEEKDAY[d.getUTCDay()]}`;
 };
 
-function useNow(everyMs = 60000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(t);
-  }, [everyMs]);
-  return now;
-}
 
 // ─────────────────────────────────────────────────────────────
 // 1) 뉴스지도
@@ -101,7 +94,7 @@ export function heatRows(items, now) {
 }
 
 export function NewsHeatPanel({ items, activeTheme = null, onPick }) {
-  const now = useNow();
+  const now = useNow(60000);
   const heat = useMemo(() => heatRows(items, now), [items, now]);
   if (!heat.rows.length) return null;
   const top = heat.rows[0].count || 1;
@@ -200,7 +193,7 @@ const agoText = (ts, now) => {
 };
 
 export function HotStocksPanel({ items, activeStock = null, onPick }) {
-  const now = useNow();
+  const now = useNow(60000);
   const hot = useMemo(() => hotStockRows(items, now), [items, now]);
   if (!hot.rows.length) return null;
   const top = hot.rows[0].count || 1;
@@ -476,7 +469,7 @@ function briefFigures(brief) {
 
 export function BriefCard() {
   const now = useNow(10 * 60000);
-  const latest = sortedBriefs()[0];
+  const latest = useContext(HomeBoot).brief;
   // [2026-12-10] 재성님: "브리핑에 새 글 올라오면 표시 좀 나게 해" — 아직 안 읽은 글이면 NEW + 테두리 강조
   const unseen = useBriefUnseen(latest?.slug);
   if (!latest) return null;

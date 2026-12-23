@@ -405,7 +405,7 @@ export default function MobileChat({ items, newIds, filter, onFilter, focusId, o
         {msgCount === 0 && (
           <div className="mc-empty">
             {filter?.kind === "watch" && watch.list.length === 0
-              ? "아직 담은 관심종목이 없어요. 종목을 눌러 차트 창의 ☆로 담아 보세요."
+              ? "아직 담은 관심종목이 없어요. 종목을 누르고 ☆ 관심종목 담기를 눌러 보세요."
               : filter
               ? `${filter.value} 속보가 아직 없습니다.`
               : "속보를 불러오는 중입니다…"}

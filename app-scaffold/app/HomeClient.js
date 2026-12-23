@@ -25,6 +25,7 @@ import { Newspaper, Loader2, Flame, Bell, BellOff, Volume2, VolumeX, Smartphone,
 import { decodeEntities } from "../lib/decodeEntities";
 // [2026-10-21 추가] 속보를 채팅 말풍선으로 보여주는 컴포넌트.
 import NewsBoard from "../components/NewsBoard";
+import { HomeBoot, useNow } from "../lib/homeBoot"; // [2026-12-22] 첫 화면 시각·최신 브리핑
 // [2026-10-27 추가] 휴대폰 전용 속보 탭(큰 속보 카드 + 테마 지도 + 시간대별 목록) — components/MobileFeed.js
 import { HourTimeline } from "../components/MobileFeed";
 import MobileShorts from "../components/MobileShorts";
@@ -406,11 +407,7 @@ const PULSE_IDX = [
   ["jp", "일본"],
 ];
 function DeskPulse({ items, brief, worldIndices, activeTheme, onPickTheme }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useNow(60000);
   const hot = useMemo(() => hottestTheme(items, now), [items, now]);
   const idx = useMemo(() => {
     const all = Array.isArray(worldIndices?.items) ? worldIndices.items : [];
@@ -523,7 +520,7 @@ function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemo
         )}
       </div>
       {list.length === 0 ? (
-        <p className="watch-empty">종목을 눌러 차트 창의 ☆ 관심종목 담기를 누르면 여기 모입니다. 이 기기에만 저장돼요.</p>
+        <p className="watch-empty">종목 페이지에서 ☆ 관심종목 담기를 누르면 그 종목 속보만 모아 볼 수 있어요. 이 기기에만 저장돼요.</p>
       ) : (
         <ul className="watch-list">
           {list.map((s) => {
@@ -842,7 +839,16 @@ function AboutSiteSection() {
   );
 }
 
-export default function HomeClient({ initialItems = [], worldIndices: worldIndicesInit = null, brief = null, liveQuotes = {}, strip = null }) {
+export default function HomeClient({ renderedAt = 0, latestBrief = null, ...rest }) {
+  const [boot] = useState(() => ({ now: renderedAt, brief: latestBrief }));
+  return (
+    <HomeBoot.Provider value={boot}>
+      <HomeScreen {...rest} />
+    </HomeBoot.Provider>
+  );
+}
+
+function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, brief = null, liveQuotes = {}, strip = null }) {
   // [2026-10-29 전체 점검] 홈 화면은 미리 만들어 둔 화면을 보여 주는데, 한동안 방문자가 없으면 첫 방문자에게
   //   몇 시간 전 화면이 나갈 수 있음(오후 5시 19분에 코스피가 오후 장중 값 5,968로 보였음). 그래서 화면이 뜬 뒤
   //   세계 지수를 한 번 새로 받아 덮어쓰고, 보고 있는 동안 5분마다 다시 받음(서버가 5분 저장 — 비용 0).
@@ -1529,7 +1535,7 @@ export default function HomeClient({ initialItems = [], worldIndices: worldIndic
                 <div className="desk-only home-side-ad">
                   <AdSlot kind="display" place="homeSide" />
                 </div>
-                <div className="desk-only">
+                <div className="desk-only home-left-last">
                   <InsiderPanel />
                 </div>
                 <div className="desk-only home-side-ad home-side-ad2 home-side-sticky">
