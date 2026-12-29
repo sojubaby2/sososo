@@ -7,6 +7,7 @@
 import Link from "next/link";
 import AdSlot from "./AdSlot";
 import { KIND_LABEL, briefDateText, briefPath, sortedBriefs, vixZone } from "../lib/briefs";
+import BriefShare from "./BriefShare"; // [2026-12-29] "사진으로 공유" 단추
 import { BriefSeenMark, BriefNewTag } from "./BriefNew"; // [2026-12-10] 새 글 표시·읽음 기록
 import { themePath } from "../lib/themeSlug"; // [2026-12-09] 주목 테마 → 그 테마 종목 목록으로
 
@@ -488,11 +489,12 @@ function BoardArticle({ brief, withTitleLink }) {
   const cols = boardColumns(cells);
   return (
     <article className="bf-article v2">
-      <p className="bf-kicker">
+      <div className="bf-kicker">
         <span className={`bf-kind ${brief.kind}`}>{KIND_LABEL[brief.kind]}</span>
         <BriefNewTag date={brief.date} />
         <time dateTime={brief.date}>{briefDateText(brief.date)}</time>
-      </p>
+        <BriefShare path={briefPath(brief)} slug={brief.slug} title={brief.title} />
+      </div>
       {withTitleLink ? (
         <h2 className="bf-title">
           <Link href={briefPath(brief)}>{brief.title}</Link>
@@ -547,11 +549,12 @@ export function BriefArticle({ brief, withTitleLink = false }) {
   if (brief.v === 2) return <BoardArticle brief={brief} withTitleLink={withTitleLink} />;
   return (
     <article className="bf-article">
-      <p className="bf-kicker">
+      <div className="bf-kicker">
         <span className={`bf-kind ${brief.kind}`}>{KIND_LABEL[brief.kind]}</span>
         <BriefNewTag date={brief.date} />
         <time dateTime={brief.date}>{briefDateText(brief.date)}</time>
-      </p>
+        <BriefShare path={briefPath(brief)} slug={brief.slug} title={brief.title} />
+      </div>
       {withTitleLink ? (
         <h2 className="bf-title">
           <Link href={briefPath(brief)}>{brief.title}</Link>
