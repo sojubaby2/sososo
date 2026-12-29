@@ -4939,3 +4939,67 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 @media (max-width: 760px) {
   .search-box input, .gd-search input { font-size: 16px; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   [2026-12-29] 전체 점검 — 재성님: "뉴스매매 문제점 찾아서 개선해봐"
+   관심 키워드 · 지난번에 본 곳 줄 · 공유 단추 · 없는 페이지 화면 · 시세 띠 높이
+   ══════════════════════════════════════════════════════════════════ */
+/* 해외 시세 띠: 위젯 아래에 생기던 빈 줄을 없앰(위젯 높이 고정) */
+.np-tv-box iframe { display: block; height: 46px !important; }
+.np-tv-box .tradingview-widget-container__widget { height: 46px; overflow: hidden; }
+
+/* 관심 칸 */
+.watch-start { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.watch-find { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--ink); color: var(--bg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.watch-find:hover { opacity: 0.88; }
+.kw-form { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.kw-form label { flex: none; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+.kw-form input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.kw-form input::placeholder { color: var(--ink-soft); }
+.kw-form button { flex: none; height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.kw-form button:disabled { color: var(--ink-soft); cursor: default; }
+.kw-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.kw-list li { display: inline-flex; align-items: center; height: 30px; padding-left: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font-size: 13px; color: var(--ink); }
+.kw-list button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: none; color: var(--ink-soft); cursor: pointer; }
+.kw-list button:hover { color: var(--ink); }
+.kw-mine { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: 12.5px; color: var(--ink-muted); cursor: pointer; }
+.kw-mine input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
+
+/* 지난번에 본 곳 */
+.nb-tape li.nb-seen { list-style: none; padding: 9px 20px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.nb-seen span, .mh2-seen span { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+.mh2-seen { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+
+/* 공유 단추(PC 속보) */
+.nb-share { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.nb-share:hover { background: var(--surface-2); border-color: var(--border-strong); }
+
+/* 검색 창: 속보 결과 · 키워드 담기 */
+.ss-hit { text-decoration: none; color: var(--ink); }
+.ss-hit b { grid-column: 1 / -1; font-size: 13.5px; font-weight: 500; line-height: 1.45; white-space: normal; }
+.ss-kw { display: flex; align-items: center; gap: 6px; width: calc(100% - 16px); margin: 10px 8px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.ss-kw:hover, .ss-kw.on { background: var(--surface-2); }
+.ss-peer-n { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; }
+
+.watch-find:focus-visible, .kw-form button:focus-visible, .kw-form input:focus-visible, .kw-list button:focus-visible, .nb-share:focus-visible, .ss-kw:focus-visible, .nf-links > *:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* 없는 페이지 · 오류 화면 */
+.nf { padding-top: 64px; padding-bottom: 96px; }
+.nf h1 { margin: 0 0 10px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.nf p { margin: 0 0 24px; max-width: 520px; font-size: 15px; line-height: 1.65; color: var(--ink-muted); word-break: keep-all; }
+.nf-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.nf-links > * { display: inline-flex; align-items: center; height: 42px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.nf-links .nf-main { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+@media (max-width: 760px) {
+  .kw-form input { height: 44px; font-size: 16px; } /* 16px보다 작으면 아이폰이 화면을 확대함 */
+  .kw-form button, .watch-find { height: 44px; }
+  .kw-list li { height: 38px; } .kw-list button { width: 38px; height: 38px; }
+}
+/* 옆 칸 제목 줄: 아이콘·글자·오른쪽 글자가 위아래로 어긋나던 것을 한 줄로, "관심종목"도 다른 칸 제목과 같은 크기로 */
+@media (min-width: 761px) {
+  .home-main .np-head { align-items: center; }
+  .home-main .np-title, .home-main .watch-panel .panel-label { display: inline-flex; align-items: center; gap: 8px; }
+  .home-main .watch-panel .panel-label { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+  .home-main .np-title .np-ico, .home-main .watch-star-ico { flex: none; margin: 0; position: static; }
+}

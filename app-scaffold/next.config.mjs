@@ -18,6 +18,14 @@
 const OG_FONT = ["./lib/fonts/og-font-subset.ttf"];
 
 const nextConfig = {
+  // [2026-12-29] 시세를 끈 동안 쉬는 "장 마감 브리핑"(/market) → 브리핑으로. 예전에는 정상 화면(200)처럼 답한 뒤 홈으로 넘겨서
+  //   검색엔진이 빈 페이지로 볼 수 있었습니다. 시세를 다시 켜면(lib/priceMode.js) 이 묶음을 지우세요.
+  async redirects() {
+    return [
+      { source: "/market", destination: "/briefing", permanent: false },
+      { source: "/market/:date(\\d{4}-\\d{2}-\\d{2})", destination: "/briefing", permanent: false },
+    ];
+  },
   // [2026-11-04 추가] Bklit UI 그래프 파일(.tsx)의 사소한 형식 검사 때문에 배포가 멈추지 않게 함
   typescript: { ignoreBuildErrors: true },
   experimental: {

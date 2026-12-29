@@ -23,10 +23,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Search, X, ArrowLeft, LineChart, ExternalLink, Layers, Clock } from "lucide-react";
+import { Search, X, ArrowLeft, LineChart, ExternalLink, Layers, Clock, Plus, Check } from "lucide-react";
 import WatchStar from "./WatchStar";
 import { openStockChart } from "../lib/openStockChart";
 import { OPEN_SEARCH_EVENT } from "../lib/openStockSearch";
+import { SHOW_PRICES } from "../lib/priceMode";
+import { useKeywords, normText } from "../lib/keywords"; // [2026-12-29] 관심 키워드
 
 const RECENT_KEY = "nm-recent-search";
 const CHO = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
@@ -84,8 +86,21 @@ export default function StockSearch() {
   const [recent, setRecent] = useState([]);
   const inputRef = useRef(null);
   const loading = useRef(false);
+  const feedAt = useRef(0);
+  const keywords = useKeywords();
 
   const load = useCallback(() => {
+    // [2026-12-29] 속보는 창을 다시 열 때마다(1분 지났으면) 새로 받음 — 예전엔 처음 한 번만 받아서, 켜 둔 화면에서는 몇 시간 전 속보가 나왔음
+    if (Date.now() - feedAt.current > 60000) {
+      feedAt.current = Date.now();
+      fetch("/api/feed?limit=250")
+        .then((r) => r.json())
+        .then((d) => setFeed(Array.isArray(d?.items) ? d.items : []))
+        .catch(() => {
+          feedAt.current = 0;
+          setFeed((cur) => cur || []);
+        });
+    }
     if (loading.current) return;
     loading.current = true;
     fetch("/api/stock-index")
@@ -105,11 +120,10 @@ export default function StockSearch() {
           }))
         );
       })
-      .catch(() => setRows([]));
-    fetch("/api/feed?limit=250")
-      .then((r) => r.json())
-      .then((d) => setFeed(Array.isArray(d?.items) ? d.items : []))
-      .catch(() => setFeed([]));
+      .catch(() => {
+        loading.current = false; // 다음에 열 때 다시 받아 보게
+        setRows([]);
+      });
   }, []);
 
   // 여는 신호·단축키
@@ -121,7 +135,7 @@ export default function StockSearch() {
     };
     const onKey = (e) => {
       const tag = (e.target?.tagName || "").toLowerCase();
-      const typing = tag === "input" || tag === "textarea" || e.target?.isContentEditable;
+      const typing = (tag === "input" && e.target.type !== "checkbox") || tag === "textarea" || e.target?.isContentEditable;
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setOpen(true);
@@ -189,6 +203,13 @@ export default function StockSearch() {
     return { stocks: scored.slice(0, 15).map((x) => x[1]), themes: th };
   }, [q, rows, themeNames]);
 
+  // [2026-12-29 추가] 속보 제목·요약에서도 찾기 — "유상증자", "HBM"처럼 종목이 아닌 낱말도 찾을 수 있게
+  const newsHits = useMemo(() => {
+    const nq = normText(q);
+    if (nq.length < 2 || isChoOnly(nq)) return [];
+    return (feed || []).filter((it) => normText(`${it.title} ${it.summary || ""}`).includes(nq)).slice(0, 8);
+  }, [q, feed]);
+
   const recentRows = useMemo(() => recent.map((c) => byCode.get(c)).filter(Boolean), [recent, byCode]);
   const list = q.trim() ? stocks : recentRows;
   useEffect(() => setActive(0), [q]);
@@ -234,10 +255,13 @@ export default function StockSearch() {
       if (news.length >= 5) break;
     }
     const t0 = cur.themes[0];
+    const newsBy = new Map(); // 종목별 최근 속보 수(시세를 끈 동안 "같은 테마" 순서에 씀)
+    for (const it of feed || []) for (const m of it.matches || []) newsBy.set(m.code, (newsBy.get(m.code) || 0) + 1);
     const peers = t0
       ? (rows || [])
           .filter((r) => r.code !== cur.code && r.themes.includes(t0))
-          .sort((a, b) => Math.abs(b.chg || 0) - Math.abs(a.chg || 0))
+          .map((r) => ({ ...r, news: newsBy.get(r.code) || 0 }))
+          .sort((a, b) => (SHOW_PRICES ? Math.abs(b.chg || 0) - Math.abs(a.chg || 0) : b.news - a.news))
           .slice(0, 6)
       : [];
     return { news, peers, t0 };
@@ -260,6 +284,31 @@ export default function StockSearch() {
       </>
     ) : null;
 
+  const kw = q.trim();
+  const kwSaved = keywords.has(kw);
+  const newsBlock =
+    newsHits.length > 0 ? (
+      <>
+        <p className="ss-sec">이 낱말이 들어간 속보</p>
+        {newsHits.map((n) => (
+          <a key={n.id} href={n.link} target="_blank" rel="noopener noreferrer" className="ss-item ss-hit">
+            <b>{n.title}</b>
+            <span className="ss-item-th">
+              <span className="mono">{kstTime(n.pubDate)}</span>
+              {n.matches?.length > 0 && ` · ${n.matches.slice(0, 3).map((m) => m.name).join(", ")}`}
+            </span>
+          </a>
+        ))}
+      </>
+    ) : null;
+  const kwBlock =
+    normText(kw).length >= 2 && !isChoOnly(normText(kw)) ? (
+      <button type="button" className={`ss-kw ${kwSaved ? "on" : ""}`} onClick={() => (kwSaved ? keywords.remove(kw) : keywords.add(kw))} aria-pressed={kwSaved}>
+        {kwSaved ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+        {kwSaved ? `"${kw}" 관심 키워드에 담김` : `"${kw}" 관심 키워드로 담기`}
+      </button>
+    ) : null;
+
   const watchStock = cur ? { code: cur.code, name: cur.name, market: mkName(cur.m) } : null;
 
   return (
@@ -275,7 +324,7 @@ export default function StockSearch() {
               setPicked(null);
             }}
             onKeyDown={onInputKey}
-            placeholder="종목명 · 초성 · 종목코드 · 테마 (예: 삼성전자, ㅅㅅㅈㅈ, 005930, 2차전지)"
+            placeholder="종목 · 테마 · 속보 낱말 (예: 삼성전자, ㅅㅅㅈㅈ, 유상증자)"
             aria-label="검색어"
             autoComplete="off"
             spellCheck={false}
@@ -296,8 +345,11 @@ export default function StockSearch() {
           <div className="ss-list">
             {!rows ? (
               <p className="ss-hint">종목 목록을 불러오는 중…</p>
-            ) : q.trim() && stocks.length === 0 && themes.length === 0 ? (
-              <p className="ss-hint">"{q}"에 맞는 종목·테마가 없어요.</p>
+            ) : q.trim() && stocks.length === 0 && themes.length === 0 && newsHits.length === 0 ? (
+              <>
+                <p className="ss-hint">"{q}"에 맞는 종목·테마·속보가 없어요. 키워드로 담아 두면 새 속보가 나올 때 모아 볼 수 있어요.</p>
+                {kwBlock}
+              </>
             ) : (
               <>
                 {!q.trim() && (
@@ -325,14 +377,18 @@ export default function StockSearch() {
                       <span className="mono">{r.code}</span>
                       <span className="ss-mk">{mkName(r.m)}</span>
                     </span>
-                    <span className="ss-item-px">
-                      <span className="mono">{won(r.close)}</span>
-                      <span className={`mono ${tone(r.chg)}`}>{pct(r.chg)}</span>
-                    </span>
+                    {SHOW_PRICES && (
+                      <span className="ss-item-px">
+                        <span className="mono">{won(r.close)}</span>
+                        <span className={`mono ${tone(r.chg)}`}>{pct(r.chg)}</span>
+                      </span>
+                    )}
                     {r.themes.length > 0 && <span className="ss-item-th">{r.themes.slice(0, 2).join(" · ")}</span>}
                   </button>
                 ))}
                 {!themeFirst && themeBlock}
+                {newsBlock}
+                {kwBlock}
               </>
             )}
           </div>
@@ -353,16 +409,20 @@ export default function StockSearch() {
                       {cur.code} · {mkName(cur.m)}
                     </span>
                   </div>
-                  <div className="ss-pv-px">
-                    <b className="mono">{won(cur.close)}</b>
-                    <span className={`mono ${tone(cur.chg)}`}>{pct(cur.chg)}</span>
-                    {asOf && <small>{asOf} 종가 기준</small>}
-                  </div>
+                  {SHOW_PRICES && (
+                    <div className="ss-pv-px">
+                      <b className="mono">{won(cur.close)}</b>
+                      <span className={`mono ${tone(cur.chg)}`}>{pct(cur.chg)}</span>
+                      {asOf && <small>{asOf} 종가 기준</small>}
+                    </div>
+                  )}
                 </div>
                 <div className="ss-actions">
                   <Link href={`/stock/${cur.code}`} className="ss-primary" onClick={() => saveRecent(cur.code)}>
-                    종목 페이지 보기 →<small>차트 · 한눈에 보기 · 공시 · 같은 테마</small>
+                    종목 페이지 보기 →<small>{SHOW_PRICES ? "차트 · 한눈에 보기 · 공시 · 같은 테마" : "속보 · 회사 정보 · 공시 · 같은 테마"}</small>
                   </Link>
+                  {/* [2026-12-29] 시세를 끈 동안 차트 단추는 종목 페이지로만 가서 위 단추와 겹침 → 네이버 증권으로 */}
+                  {SHOW_PRICES ? (
                   <button
                     type="button"
                     className="sc-btn"
@@ -374,6 +434,11 @@ export default function StockSearch() {
                   >
                     <LineChart size={14} /> 차트 바로 보기
                   </button>
+                  ) : (
+                    <a className="sc-btn" href={`https://finance.naver.com/item/main.naver?code=${cur.code}`} target="_blank" rel="noopener noreferrer">
+                      <LineChart size={14} /> 네이버 증권 차트
+                    </a>
+                  )}
                   <WatchStar stock={watchStock} />
                 </div>
                 {cur.themes.length > 0 && (
@@ -412,12 +477,12 @@ export default function StockSearch() {
                 </div>
                 {detail.peers.length > 0 && (
                   <div className="ss-pv-sec">
-                    <h4>같은 테마({detail.t0})에서 많이 움직인 종목</h4>
+                    <h4>{SHOW_PRICES ? `같은 테마(${detail.t0})에서 많이 움직인 종목` : `같은 테마(${detail.t0}) 종목`}</h4>
                     <div className="ss-peers">
                       {detail.peers.map((p) => (
                         <button key={p.code} type="button" onClick={() => (picked ? setPicked(p) : go(p))}>
                           <b>{p.name}</b>
-                          <span className={`mono ${tone(p.chg)}`}>{pct(p.chg)}</span>
+                          {SHOW_PRICES ? <span className={`mono ${tone(p.chg)}`}>{pct(p.chg)}</span> : p.news > 0 && <span className="ss-peer-n">속보 {p.news}</span>}
                         </button>
                       ))}
                     </div>

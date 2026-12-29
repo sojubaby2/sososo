@@ -27,6 +27,9 @@ import { Fragment, useMemo, useState } from "react";
 import { Sunrise, BarChart3, Crown, Ticket, ChevronRight, Star, Share2, ExternalLink, AlertTriangle, ChevronDown, X } from "lucide-react";
 import { openStockChart } from "../lib/openStockChart";
 import { useWatchlist } from "../lib/watchlist";
+import { useKeywords, matchKeyword } from "../lib/keywords"; // [2026-12-29] 관심 키워드
+import { seenIndex } from "../lib/lastSeen";
+import NewsShare from "./NewsShare";
 import { useNavBadges } from "./Header";
 import LivePct from "./LivePct"; // [2026-11-04] 등락률 칸을 부드럽게
 import { useAthBreakouts } from "./AthBreakoutPanel";
@@ -35,7 +38,6 @@ import { FRESH_MINUTES, HOT_TAGS, agoText, isNum, minutesAgo, pct, splitTags, th
 const PAGE = 25; // 처음에 보여 줄 속보 수(더 보기로 25개씩)
 const AD_AFTER = [5, 16]; // 이 번째 카드 다음에 광고(최대 2개)
 const CHIP_COUNT = 10;
-const SITE_URL = "https://newsmeme.co.kr/";
 
 // ① 바로가기 4칸
 function QuickTiles({ onOpenMarket }) {
@@ -257,7 +259,6 @@ function MarketPulse({ brief, worldIndices, items, now, onOpenMarket, onPickThem
 const ROW_CHIPS = 3; // 접혀 있을 때 보여 줄 관련주 수
 function FeedRow({ n, now, isNew, watched, onWatch }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const m = minutesAgo(n.ts, now);
   const fresh = m !== null && m < FRESH_MINUTES;
   const { tags: rawTags, text } = splitTags(n.headline);
@@ -268,22 +269,6 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
   const hasSum = n.summary && n.summary !== n.headline;
   const shown = open ? stocks.slice(0, 8) : stocks.slice(0, ROW_CHIPS);
   const more = stocks.length - shown.length;
-
-  async function share() {
-    const names = stocks.slice(0, 3).map((s) => s.name).join(", ");
-    const body = `${text}${names ? `\n관련주: ${names}` : ""}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "뉴스매매 속보", text: body, url: SITE_URL });
-        return;
-      }
-      await navigator.clipboard?.writeText(`${body}\n${SITE_URL}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // 공유 창을 닫은 경우 등
-    }
-  }
 
   return (
     <article className={`mh2-row ${fresh ? "fresh" : ""} ${isNew ? "is-new" : ""} ${open ? "open" : ""}`}>
@@ -304,14 +289,14 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
         {open && hasSum && <p className="mh2-sum">{n.summary}</p>}
 
         {(shown.length > 0 || n.theme) && (
-          <div className="mh2-chips" aria-label="관련주 — 누르면 차트">
+          <div className="mh2-chips" aria-label="관련주">
             {shown.map((s) => (
               <button
                 key={s.code}
                 type="button"
                 className={`mh2-chip ${tone(s.change)}`}
                 onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })}
-                title={`${s.name} 차트 보기`}
+                title={`${s.name} 자세히 보기`}
               >
                 {s.catalyst && <AlertTriangle size={12} aria-label="악재" />}
                 <b>{s.name}</b>
@@ -336,9 +321,7 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
               </button>
             )}
             <span className="mh2-act-gap" />
-            <button type="button" className="mh2-act" onClick={share} aria-label="이 속보 공유하기">
-              <Share2 size={15} /> {copied ? "복사됨" : "공유"}
-            </button>
+            <NewsShare text={text} stocks={stocks} className="mh2-act" size={15} />
             {n.link && (
               <a className="mh2-act" href={n.link} target="_blank" rel="noopener noreferrer" aria-label="원문 기사 보기">
                 <ExternalLink size={15} /> 원문
@@ -355,9 +338,10 @@ const SURGE_PCT = 5; // "급등 뉴스" = 관련주 가운데 +5% 이상인 종�
 
 // 휴대폰 속보 탭 전체
 //   filter / onFilter: 홈 화면(app/HomeClient.js)이 가진 테마 거르기 상태(시장 탭 테마 레이더에서 넘어올 때도 씀)
-export default function MobileHome({ items, newIds, filter, onFilter, onOpenMarket, brief = null, worldIndices = null, ad = null }) {
+export default function MobileHome({ items, newIds, filter, onFilter, onOpenMarket, brief = null, worldIndices = null, ad = null, seen = 0 }) {
   const now = useNow();
   const watch = useWatchlist();
+  const keywords = useKeywords();
   const [limit, setLimit] = useState(PAGE);
   const [mode, setMode] = useState("all"); // all | watch | surge
   const activeTheme = filter?.kind === "theme" ? filter.value : null;
@@ -370,10 +354,12 @@ export default function MobileHome({ items, newIds, filter, onFilter, onOpenMark
           ? out.filter((n) => n.themes?.includes(filter.value) || n.theme === filter.value)
           : out.filter((n) => n.stocks?.some((s) => s.name === filter.value));
     }
-    if (mode === "watch") out = out.filter((n) => n.stocks?.some((s) => watchedCodes.has(s.code)));
+    if (mode === "watch") out = out.filter((n) => n.stocks?.some((s) => watchedCodes.has(s.code)) || matchKeyword(`${n.headline} ${n.summary || ""}`, keywords.list));
     if (mode === "surge") out = out.filter((n) => n.stocks?.some((s) => isNum(s.change) && s.change >= SURGE_PCT));
     return out;
-  }, [items, filter, mode, watchedCodes]);
+  }, [items, filter, mode, watchedCodes, keywords.list]);
+  const mineCount = watch.list.length + keywords.list.length;
+  const seenAt = !filter && mode === "all" ? seenIndex(list, seen) : -1;
 
   function pick(theme) {
     onFilter(theme ? { kind: "theme", value: theme } : null);
@@ -386,15 +372,15 @@ export default function MobileHome({ items, newIds, filter, onFilter, onOpenMark
 
   const MODES = [
     { key: "all", label: "전체 속보" },
-    { key: "watch", label: `내 관심종목${watch.list.length ? ` ${watch.list.length}` : ""}` },
+    { key: "watch", label: `내 관심${mineCount ? ` ${mineCount}` : "종목"}` },
     // [2026-12-01] "급등 뉴스" 단추는 뺌 — 재성님: "급등뉴스 탭은 그냥 없애고" (PC·휴대폰 같이)
   ];
   const emptyText = filter
     ? "이 테마의 속보가 아직 없어요."
     : mode === "watch"
-    ? watch.list.length
-      ? "관심종목과 관련된 속보가 아직 없어요."
-      : "관심종목이 없어요. 속보 제목을 눌러 펼친 뒤 ☆ 관심을 눌러 담아 보세요."
+    ? mineCount
+      ? "관심종목·키워드와 관련된 속보가 아직 없어요."
+      : "아직 담은 게 없어요. 아래 관심 탭에서 종목이나 키워드를 담아 보세요."
     : mode === "surge"
     ? `관련주가 +${SURGE_PCT}% 넘게 오른 속보가 아직 없어요.`
     : "아직 들어온 속보가 없어요. 새 속보가 오면 여기에 바로 쌓여요.";
@@ -429,6 +415,11 @@ export default function MobileHome({ items, newIds, filter, onFilter, onOpenMark
         <div className="mh2-list">
           {list.slice(0, limit).map((n, i) => (
             <Fragment key={n.id}>
+              {i === seenAt && (
+                <p className="mh2-seen">
+                  <span>새 속보 {seenAt}건 · 여기부터는 지난번에 본 속보</span>
+                </p>
+              )}
               <FeedRow
                 n={n}
                 now={now}

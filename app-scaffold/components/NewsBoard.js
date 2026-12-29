@@ -43,6 +43,8 @@ import { useNow } from "../lib/homeBoot";
 import { Fragment, useEffect, useState } from "react";
 import { ChevronRight, AlertTriangle, ShieldAlert, ExternalLink } from "lucide-react";
 import StockChip from "./StockChip";
+import NewsShare from "./NewsShare"; // [2026-12-29] 속보 공유 단추
+import { seenIndex } from "../lib/lastSeen"; // [2026-12-29] "지난번에 여기까지 봤어요" 줄
 import LivePct from "./LivePct"; // [2026-11-04] 등락률 칸을 부드럽게
 import { openStockChart } from "../lib/openStockChart";
 import { LeadBeam } from "./FxBits"; // [2026-12-12] 영상 속 부품(Magic UI 테두리 빛)
@@ -210,7 +212,7 @@ const DENSE_AD_EVERY = 8;
 // [2026-12-18] 최대 3개 → 1개 — 애드센스 보고서: PC 속보 사이 가로 띠 광고는 나흘 동안 1,898번 나가고 0.10달러(실제로 본 비율 28%).
 //   거의 벌지 못하면서 목록만 끊어서, 첫 화면 바로 아래(8번째 줄 뒤) 1개만 남깁니다. 다시 늘리려면 이 숫자만 바꾸면 됩니다.
 const DENSE_AD_MAX = 1;
-export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
+export default function NewsBoard({ items, newIds, ad = null, dense = false, seen = 0 }) {
   // "몇 분 전"을 1분마다 다시 계산하기 위한 시계
   const now = useNow(30000); // [2026-12-22] 첫 화면은 서버와 같은 시각으로(lib/homeBoot.js)
 
@@ -234,6 +236,8 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
   const rest = dense ? others : others.slice(2);
   const adAt = (idx) => (dense ? idx > 0 && idx % DENSE_AD_EVERY === 0 && idx / DENSE_AD_EVERY <= DENSE_AD_MAX : idx === AD_TAPE_AT);
   const isNew = (n) => newIds?.has(n.id);
+  const seenAt = seenIndex(items, seen);
+  const seenId = seenAt > 0 ? items[seenAt].id : null;
 
   const leadM = minutesAgo(lead.ts, now);
   const isFresh = (m) => m !== null && m < FRESH_MINUTES;
@@ -261,6 +265,7 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
           {dense && <Chips n={lead} />}
           <div className="nb-actions">
             <OriginalLink n={lead} />
+            <NewsShare text={leadT.text} stocks={lead.stocks} />
             {dense && lead.theme && !lead.econ && (
               <a className="nb-themelink" href={`/themes?theme=${encodeURIComponent(lead.theme)}`}>
                 {lead.theme} 테마 전체 보기
@@ -374,13 +379,21 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false }) {
                     <Reasons n={n} />
                     <div className="nb-actions">
                       <OriginalLink n={n} />
+                      <NewsShare text={tt.text} stocks={n.stocks} />
                       <span className="nb-ago">{agoText(m)}</span>
                     </div>
                   </div>
                 )}
               </li>
             );
-            return adRow ? [adRow, row] : [row];
+            // [2026-12-29] 지난번에 본 곳 — 이 줄 위가 전부 새 속보
+            const seenRow =
+              n.id === seenId ? (
+                <li key="seen" className="nb-seen">
+                  <span>새 속보 {seenAt}건 · 여기부터는 지난번에 본 속보</span>
+                </li>
+              ) : null;
+            return [seenRow, adRow, row].filter(Boolean);
           })}
         </ul>
       )}

@@ -25,24 +25,20 @@ import { animate, inView, scroll } from "motion";
 import { animate as animeAnimate, stagger } from "animejs";
 
 // 스크롤하면 떠오르며 나타날 조각들(카드·패널·글 덩어리). 페이지가 달라도 이 이름이면 다 적용됩니다.
+// [2026-12-29] 속보 줄·본문 글·표·옆 칸은 뺐습니다 — 화면에 들어올 때까지 숨겨 두는 방식이라, 빨리 내리면 속보 목록이
+//   통째로 빈칸으로 보였습니다. 읽는 내용은 항상 바로 보이고, 장식 카드에만 효과를 씁니다.
 const REVEAL_SELECTORS = [
   ".trending-panel",
-  ".home-right > *",
-  ".home-left > *",
   ".nb-lead",
   ".nb-second",
-  ".nb > ul > li",
-  ".mf-row",
   ".mk2-idx",
   ".blog-card",
   ".post-card",
   ".card",
   ".section-card",
   "main article > h2",
-  "main article > p",
   "main section > h2",
   ".home-about > *",
-  "table",
 ].join(",");
 
 // [2026-11-17 삭제] 자석 효과(메뉴 단추가 마우스 쪽으로 끌려오던 것) — 재성님: "뭐 클릭하면 버벅버벅 하는 느낌"

@@ -38,7 +38,9 @@ import ThemeRadar from "../components/ThemeRadar";
 import AdSlot from "../components/AdSlot";
 import { openStockChart } from "../lib/openStockChart";
 import { openStockSearch } from "../lib/openStockSearch"; // [2026-10-29] 홈 종목 검색창
-import { useWatchlist } from "../lib/watchlist";
+import { useWatchlist, readWatchlist } from "../lib/watchlist";
+import { useKeywords, readKeywords, matchKeyword, MAX_KEYWORDS } from "../lib/keywords"; // [2026-12-29] 관심 키워드
+import { useLastSeen } from "../lib/lastSeen"; // [2026-12-29] 지난번에 본 곳
 import Header from "../components/Header";
 import DailyOutlookBanner from "../components/DailyOutlookBanner";
 import AthBreakoutPanel from "../components/AthBreakoutPanel"; // [2026-11-03] 역사적 신고가 돌파 칸
@@ -506,21 +508,35 @@ function SurgePanel({ items, onPick }) {
   );
 }
 
-function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemove }) {
+// [2026-12-29] 키워드 담기 + "알림은 내 것만" + 비었을 때 바로 종목을 찾는 단추를 더했습니다.
+//   예전에는 비어 있으면 안내 글뿐이라 어디로 가서 담아야 하는지 막막했습니다(특히 휴대폰 "관심" 탭).
+function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemove, keywords, mineOnly, onMineOnly }) {
+  const [word, setWord] = useState("");
+  const kws = keywords.list;
+  const any = list.length > 0 || kws.length > 0;
+  const submit = (e) => {
+    e.preventDefault();
+    if (keywords.add(word)) setWord("");
+  };
   return (
     <SpotPanel className="watch-panel" label="관심종목">
       <div className="watch-panel-head">
         <span className="panel-label" style={{ margin: 0 }}>
           <Star size={12} fill="currentColor" className="watch-star-ico" /> 관심종목
         </span>
-        {list.length > 0 && (
+        {any && (
           <button type="button" className={`watch-filter-btn ${active ? "on" : ""}`} onClick={onToggleFilter} aria-pressed={active}>
-            {active ? "전체 속보 보기" : "관심종목 속보만"}
+            {active ? "전체 속보 보기" : "내 것만 보기"}
           </button>
         )}
       </div>
       {list.length === 0 ? (
-        <p className="watch-empty">종목 페이지에서 ☆ 관심종목 담기를 누르면 그 종목 속보만 모아 볼 수 있어요. 이 기기에만 저장돼요.</p>
+        <div className="watch-start">
+          <p className="watch-empty">담아 두면 그 종목 속보만 모아 볼 수 있어요. 가입 없이 이 기기에 저장돼요.</p>
+          <button type="button" className="watch-find" onClick={() => openStockSearch()}>
+            <Search size={14} aria-hidden="true" /> 종목 찾아 담기
+          </button>
+        </div>
       ) : (
         <ul className="watch-list">
           {list.map((s) => {
@@ -532,13 +548,13 @@ function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemo
                   type="button"
                   className="watch-name"
                   onClick={() => openStockChart({ code: s.code, name: s.name, market: s.market })}
-                  title={`${s.name} 일봉 차트 보기`}
+                  title={SHOW_PRICES ? `${s.name} 일봉 차트 보기` : `${s.name} 종목 페이지 보기`}
                 >
                   {s.name}
                   <span className="trending-row-code">{s.code}</span>
                 </button>
                 {/* [2026-11-11] 차트 창과 똑같이 소수 둘째 자리까지(예: +5.67%) */}
-                <LivePct value={chg} digits={2} pending={!q && Boolean(pendingCodes?.has(s.code))} empty="—" className="watch-chg" />
+                {SHOW_PRICES && <LivePct value={chg} digits={2} pending={!q && Boolean(pendingCodes?.has(s.code))} empty="—" className="watch-chg" />}
                 <Link href={`/stock/${s.code}`} className="watch-page" aria-label={`${s.name} 종목 페이지`}>
                   보기
                 </Link>
@@ -549,6 +565,31 @@ function WatchPanel({ list, quotes, pendingCodes, active, onToggleFilter, onRemo
             );
           })}
         </ul>
+      )}
+      <form className="kw-form" onSubmit={submit}>
+        <label htmlFor="kw-input">키워드</label>
+        <input id="kw-input" value={word} onChange={(e) => setWord(e.target.value)} placeholder="예: 유상증자, HBM" maxLength={20} autoComplete="off" />
+        <button type="submit" disabled={word.trim().length < 2 || kws.length >= MAX_KEYWORDS}>
+          담기
+        </button>
+      </form>
+      {kws.length > 0 && (
+        <ul className="kw-list">
+          {kws.map((k) => (
+            <li key={k}>
+              {k}
+              <button type="button" onClick={() => keywords.remove(k)} aria-label={`${k} 키워드 빼기`}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {any && (
+        <label className="kw-mine">
+          <input type="checkbox" checked={mineOnly} onChange={(e) => onMineOnly(e.target.checked)} />
+          화면 알림은 담은 종목·키워드만 받기
+        </label>
       )}
     </SpotPanel>
   );
@@ -897,6 +938,27 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
   const newIdsTimerRef = useRef(null);
   const soundEnabledRef = useRef(false);
   const notifyEnabledRef = useRef(false);
+  // [2026-12-29] 알림을 담은 종목·키워드에만 받기
+  const [mineOnly, setMineOnly] = useState(false);
+  const mineOnlyRef = useRef(false);
+  useEffect(() => {
+    try {
+      const on = localStorage.getItem("nm-notify-mine") === "1";
+      mineOnlyRef.current = on;
+      setMineOnly(on);
+    } catch {
+      // 저장소를 못 쓰면 꺼진 채로
+    }
+  }, []);
+  function changeMineOnly(on) {
+    mineOnlyRef.current = on;
+    setMineOnly(on);
+    try {
+      localStorage.setItem("nm-notify-mine", on ? "1" : "0");
+    } catch {
+      // 이번 화면에서만 유지
+    }
+  }
 
   function toggleSound() {
     const next = !soundEnabled;
@@ -962,18 +1024,29 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
         clearTimeout(toastTimerRef.current);
         toastTimerRef.current = setTimeout(() => setToast(null), 4500);
 
+        // [2026-12-29] 새 속보 가운데 담은 종목·키워드에 걸린 것
+        const myCodes = new Set(readWatchlist().map((w) => w.code));
+        const myWords = readKeywords();
+        const mine = freshItems.filter(
+          (it) => (it.matches || []).some((m) => myCodes.has(m.code)) || matchKeyword(`${it.title} ${it.summary || ""}`, myWords)
+        );
+        const onlyMine = mineOnlyRef.current && (myCodes.size > 0 || myWords.length > 0);
+        const noteItems = onlyMine ? mine : freshItems;
+
         if (soundEnabledRef.current) {
           const hasKeywordHit = freshItems.some((it) => ALERT_KEYWORDS.some((k) => it.title?.includes(k)));
-          if (hasKeywordHit) playAlertBeep();
+          if (hasKeywordHit || mine.length > 0) playAlertBeep(); // [2026-12-29] 담은 종목·키워드 속보에도 울림
         }
 
         // [2026-09-08 추가] 기존 우측 하단 인앱 토스트(위 setToast)는 그대로
         // 두고, 그 옆에 윈도우 자체의 데스크톱 알림도 띄움 — tag를 고정값으로
         // 줘서 폴링이 연달아 새 글을 여러 번 감지해도 알림이 계속 쌓이지
         // 않고 마지막 것으로 교체되게 함.
-        if (notifyEnabledRef.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
-          const notifTitle = freshIds.length > 1 ? `새 소식 ${freshIds.length}건 도착` : latest?.title || "새 소식 도착";
-          const notifBody = freshIds.length > 1 ? latest?.title || "" : latest?.summary || "";
+        if (noteItems.length > 0 && notifyEnabledRef.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          const top = noteItems[0];
+          const many = noteItems.length > 1;
+          const notifTitle = many ? `${onlyMine ? "관심 속보" : "새 소식"} ${noteItems.length}건 도착` : decodeEntities(top?.title || "") || "새 소식 도착";
+          const notifBody = decodeEntities((many ? top?.title : top?.summary) || "");
           // [2026-12-08] PC는 예전과 같고, 휴대폰은 도우미를 거쳐 띄움(lib/appInstall.js의 showNote)
           showNote(notifTitle, {
             body: notifBody,
@@ -1012,14 +1085,14 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
         .then((data) => {
           if (cancelled) return;
           if (data.error) {
-            setLoadState("error");
+            setLoadState((cur) => (cur === "ready" ? cur : "error")); // [2026-12-29] 이미 속보가 보이는 중이면 한 번 실패로 오류 문구를 띄우지 않음(5초 뒤 다시 확인)
             return;
           }
           applyFeed(data.items || [], isFirstLoad);
           setLoadState("ready");
         })
         .catch(() => {
-          if (!cancelled) setLoadState("error");
+          if (!cancelled) setLoadState((cur) => (cur === "ready" ? cur : "error"));
         });
     }
 
@@ -1093,6 +1166,7 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
   const QUOTE_CHUNK = 20;
   // [2026-10-27] 관심종목(별표로 담은 종목)도 오늘 등락률을 받아옵니다 — 맨 앞에 넣어 항상 포함.
   const watch = useWatchlist();
+  const keywords = useKeywords();
   const watchKey = watch.list.map((s) => `${s.code}.${String(s.market || "").includes("닥") ? "KQ" : "KS"}`).join(",");
   const quoteKeys = useMemo(() => {
     if (!SHOW_PRICES) return []; // [2026-12-07] 시세 끄기 — 종목 등락률을 묻지 않음(아래 받아 오는 코드가 통째로 쉼)
@@ -1339,10 +1413,11 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
     if (filter.kind === "surge") return items.filter((n) => n.stocks?.some((s) => typeof s.change === "number" && s.change >= SURGE_MIN));
     if (filter.kind === "watch") {
       const codes = new Set(watch.list.map((s) => s.code));
-      return items.filter((n) => n.stocks?.some((s) => codes.has(s.code)));
+      return items.filter((n) => n.stocks?.some((s) => codes.has(s.code)) || matchKeyword(`${n.headline} ${n.summary || ""}`, keywords.list));
     }
     return items.filter((n) => n.stocks?.some((s) => s.name === filter.value));
-  }, [items, filter, watch.list]);
+  }, [items, filter, watch.list, keywords.list]);
+  const seen = useLastSeen(items[0]?.ts);
 
   // ── [2026-10-26 변경] 채팅방 → "헤드라인 + 테이프" (components/NewsBoard.js) ──
   //
@@ -1442,6 +1517,7 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
             onOpenMarket={() => switchTab("market")}
             brief={brief}
             worldIndices={worldIndices}
+            seen={seen}
             ad={<AdSlot kind="inFeed" className="ad-in-feed" />}
           />
         ) : MOBILE_FEED === "chat" ? (
@@ -1571,7 +1647,7 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
                   <span className="live-dot" />
                   {/* [2026-10-27] 휴대폰 "관심" 탭에서는 제목을 "관심종목 속보"로 */}
                   {/* [2026-11-21] "실시간 속보" → "실시간 주식 속보" — 네이버에서 "주식 속보"로 찾을 때 이 화면의 대표 제목과 맞도록 */}
-                  {mTab === "watch" ? "관심종목 속보" : "실시간 주식 뉴스 · 속보"}
+                  {mTab === "watch" ? "내 관심 속보" : "실시간 주식 뉴스 · 속보"}
                 </h1>
                 <span className="stories-count">
                   {filter ? <><Count value={visible.length} />건 / 전체 <Count value={items.length} />건</> : <><Count value={items.length} />건</>}
@@ -1587,7 +1663,7 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
                     전체 속보
                   </button>
                   <button type="button" role="tab" aria-selected={filter?.kind === "watch"} className={`feed-pill ${filter?.kind === "watch" ? "on" : ""}`} onClick={() => setFilter({ kind: "watch", value: "관심종목" })}>
-                    내 관심종목
+                    내 관심{watch.list.length + keywords.list.length > 0 ? ` ${watch.list.length + keywords.list.length}` : "종목"}
                   </button>
                   {/* [2026-12-01] "급등 뉴스" 단추는 뺌 — 재성님: "급등뉴스 탭은 그냥 없애고" */}
                 </div>
@@ -1656,7 +1732,7 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
                 {/* [2026-10-29] 큰 상품 광고가 화면 반을 덮어 거슬린다는 재성님 의견 → 가로 띠 광고(banner)로 납작하게 */}
                 {/* [2026-12-01] dense: 맨 위 1건만 크게 + 나머지 한 줄씩, 광고는 8건마다 1개(최대 3개) — components/NewsBoard.js */}
                 {/* [2026-12-18] 속보 사이 광고는 1개로 줄이고 자리 전용 광고 단위(homeFeedPc)로 — lib/ads.js, components/NewsBoard.js */}
-                <NewsBoard dense items={visible} newIds={newIds} ad={<AdSlot kind="display" banner place="homeFeedPc" className="ad-in-feed" />} />
+                <NewsBoard dense items={visible} newIds={newIds} seen={filter ? 0 : seen} ad={<AdSlot kind="display" banner place="homeFeedPc" className="ad-in-feed" />} />
               </div>
               <HourTimeline
                 items={visible}
@@ -1667,7 +1743,11 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
 
               {filter && visible.length === 0 && (
                 <p className="feed-empty" style={{ fontSize: 14, color: "var(--ink-muted)", padding: "24px 0" }}>
-                  {filter.value}에 해당하는 속보가 아직 없습니다.{" "}
+                  {filter.kind !== "watch"
+                    ? `${filter.value}에 해당하는 속보가 아직 없어요.`
+                    : watch.list.length + keywords.list.length > 0
+                      ? "담은 종목·키워드에 걸린 속보가 아직 없어요. 새로 나오면 여기에 쌓여요."
+                      : "관심종목이나 키워드를 담으면 그 속보만 여기에 모여요."}{" "}
                   <button type="button" className="clear-filter" onClick={() => setFilter(null)}>
                     필터 해제 ✕
                   </button>
@@ -1687,6 +1767,9 @@ function HomeScreen({ initialItems = [], worldIndices: worldIndicesInit = null, 
               active={filter?.kind === "watch"}
               onToggleFilter={() => toggleFilter("watch", "관심종목")}
               onRemove={(s) => watch.toggle(s)}
+              keywords={keywords}
+              mineOnly={mineOnly}
+              onMineOnly={changeMineOnly}
             />
             {/* [2026-11-03 추가] 오늘 역사적 신고가 돌파 — 관심종목 바로 아래(재성님 요청). 휴대폰은 "시장" 탭에 보임 */}
             {/* [2026-12-01] 오늘 급등주 · 왜 올랐나 (SurgePanel 설명 참고) */}

@@ -14,6 +14,7 @@ import { getRedis } from "./redis";
 import { getMarketDates } from "./marketDay";
 import { readPrelim } from "./marketClose";
 import { STOCKS } from "./stockDirectory";
+import { SHOW_PRICES } from "./priceMode";
 
 const DAY_PREFIX = "hist:day:";
 const parse = (raw) => (typeof raw === "string" ? JSON.parse(raw) : raw);
@@ -54,7 +55,10 @@ async function build() {
     if (row) row[5] = themes;
     else out.set(s.code, [s.code, s.name, String(s.market || "").includes("닥") ? "Q" : "P", null, null, themes]);
   }
+  // [2026-12-29] 시세를 끈 동안에는 종가·등락률을 내보내지 않습니다. 화면에서만 끄고 이 목록은 그대로라,
+  //   종목 검색 창에 12월 1일 종가가 "현재 값"처럼 계속 나오고 있었습니다.
+  if (!SHOW_PRICES) return { asOf: null, rows: [...out.values()].map((r) => [r[0], r[1], r[2], null, null, r[5]]) };
   return { asOf, rows: [...out.values()] };
 }
 
-export const getStockIndex = unstable_cache(build, ["stock-index-v1"], { revalidate: 3600 });
+export const getStockIndex = unstable_cache(build, ["stock-index-v2"], { revalidate: 3600 });
