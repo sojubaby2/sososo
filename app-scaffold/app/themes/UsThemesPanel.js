@@ -11,6 +11,8 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { loadUsThemes } from "../../lib/usThemesClient";
+import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-30] 시세를 끈 동안: 종목명·티커만 보여 줌
+import { ThemeShare } from "../../components/BriefShare";
 
 function Pct({ v }) {
   if (typeof v !== "number") return <span className="flat mono">—</span>;
@@ -62,7 +64,7 @@ export default function UsThemesPanel({ query, onPickKorean }) {
     let arr = themes;
     if (q) arr = themes.filter((t) => t.theme.toLowerCase().includes(q) || t.stocks.some((s) => s.n.toLowerCase().includes(q) || s.t.toLowerCase() === q));
     else if (group !== "전체") arr = themes.filter((t) => t.group === group);
-    return [...arr].sort((a, b) => (b.change ?? -999) - (a.change ?? -999));
+    return SHOW_PRICES ? [...arr].sort((a, b) => (b.change ?? -999) - (a.change ?? -999)) : arr; // 시세가 없으면 자료에 적힌 순서(분야별)
   }, [themes, query, group]);
 
   const current = themes.find((t) => t.theme === selected) || list[0];
@@ -72,7 +74,8 @@ export default function UsThemesPanel({ query, onPickKorean }) {
       <>
         <div className="theme-heading">
           <h2>{t.theme}</h2>
-          <span style={{ color: "var(--ink-muted)", fontSize: 12 }}>전일 미국 종가 기준 등락률</span>
+          <span style={{ color: "var(--ink-muted)", fontSize: 12 }}>{SHOW_PRICES ? "전일 미국 종가 기준 등락률" : `미국 ${t.stocks.length}종목`}</span>
+          <ThemeShare data={{ title: t.etf ? t.theme : `${t.theme} 미국 관련주`, us: [{ theme: t.theme, stocks: t.stocks }], krThemes: t.kr }} />
         </div>
         <p className="ust-desc">{t.desc}</p>
         {t.kr.length > 0 && (
@@ -90,8 +93,8 @@ export default function UsThemesPanel({ query, onPickKorean }) {
             <tr>
               <th>종목명</th>
               <th>티커</th>
-              <th>종가</th>
-              <th>등락률</th>
+              {SHOW_PRICES && <th>종가</th>}
+              {SHOW_PRICES && <th>등락률</th>}
             </tr>
           </thead>
           <tbody>
@@ -99,8 +102,8 @@ export default function UsThemesPanel({ query, onPickKorean }) {
               <tr key={s.t}>
                 <td style={{ fontWeight: 500 }}>{s.n}</td>
                 <td className="mono" style={{ color: "var(--ink-muted)" }}>{s.t}</td>
-                <td className="mono">{t.etf && s.p === null ? "—" : usd(s.p)}</td>
-                <td><Pct v={s.c} /></td>
+                {SHOW_PRICES && <td className="mono">{t.etf && s.p === null ? "—" : usd(s.p)}</td>}
+                {SHOW_PRICES && <td><Pct v={s.c} /></td>}
               </tr>
             ))}
           </tbody>
@@ -131,8 +134,9 @@ export default function UsThemesPanel({ query, onPickKorean }) {
 
       <div className="theme-layout">
         <aside>
-          <h2 className="section-title">미국 테마 ({list.length}) · 🔥 밤사이 등락률 높은 순</h2>
+          <h2 className="section-title">미국 테마 ({list.length}){SHOW_PRICES ? " · 🔥 밤사이 등락률 높은 순" : ""}</h2>
           <div className="theme-list">
+            {list.length === 0 && <p className="ec-empty">"{query}"에 맞는 미국 테마·종목이 없어요.</p>}
             {list.map((t) => (
               <Fragment key={t.theme}>
                 <button
@@ -143,7 +147,7 @@ export default function UsThemesPanel({ query, onPickKorean }) {
                   }}
                 >
                   <span className="theme-item-name">{t.theme}</span>
-                  <Pct v={t.change} />
+                  {SHOW_PRICES ? <Pct v={t.change} /> : <span className="ust-n">{t.stocks.length}종목</span>}
                 </button>
                 {expanded === t.theme && <div className="theme-item-accordion open">{detail(t)}</div>}
               </Fragment>

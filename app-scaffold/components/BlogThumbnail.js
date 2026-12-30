@@ -1184,7 +1184,44 @@ function FiberLineIcon() {
 }
 
 // slug -> { Icon, tone } — tone은 배경색 톤(사이트 기존 색상 토큰 재사용).
+// [2026-12-30] 해킹·보안편 3편
+function RobotKeyIcon() {
+  return (
+    <svg viewBox="0 0 64 64" fill="none">
+      <rect className="demo-fade-in" x="13" y="20" width="38" height="28" rx="7" stroke="currentColor" strokeWidth="3" />
+      <line x1="32" y1="20" x2="32" y2="12" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <circle className="demo-dot-pop" cx="32" cy="10" r="3" fill="currentColor" />
+      <circle className="demo-dot-pop" cx="24.5" cy="32" r="3.5" fill="currentColor" />
+      <circle className="demo-dot-pop" cx="39.5" cy="32" r="3.5" fill="currentColor" />
+      <line x1="26" y1="41" x2="38" y2="41" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PowerSwitchIcon() {
+  return (
+    <svg viewBox="0 0 64 64" fill="none">
+      <path className="demo-fade-in" d="M22 18 A20 20 0 1 0 42 18" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+      <line className="demo-dot-pop" x1="32" y1="10" x2="32" y2="31" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PrinterIcon() {
+  return (
+    <svg viewBox="0 0 64 64" fill="none">
+      <path d="M20 24 V11 H44 V24" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+      <rect className="demo-fade-in" x="10" y="24" width="44" height="20" rx="4" stroke="currentColor" strokeWidth="3" />
+      <rect x="20" y="37" width="24" height="17" fill="currentColor" className="demo-dot-pop" />
+      <circle cx="46" cy="31" r="2.2" fill="currentColor" />
+    </svg>
+  );
+}
+
 const THUMBNAILS = {
+  "ai-hacker-ninety-percent": { Icon: RobotKeyIcon, tone: "down" },
+  "ten-dollar-kill-switch": { Icon: PowerSwitchIcon, tone: "green" },
+  "bangladesh-bank-jupiter-heist": { Icon: PrinterIcon, tone: "amber" },
   "big-mac-index": { Icon: BigMacIcon, tone: "amber" },
   "tulip-mania": { Icon: TulipIcon, tone: "up" },
   "zimbabwe-hyperinflation": { Icon: HyperinflationIcon, tone: "bad" },

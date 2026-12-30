@@ -30,6 +30,7 @@ import ThemeTrendBoard from "../../components/ThemeTrendBoard"; // [2026-12-07] 
 import AdSlot from "../../components/AdSlot"; // [2026-12-18] 광고 칸(번호는 lib/ads.js)
 import { extractThemes } from "../../lib/todayBrief"; // 속보 한 건이 어느 테마인지(홈과 같은 규칙)
 import { loadUsThemes, usThemesForKorean } from "../../lib/usThemesClient";
+import { ThemeShare } from "../../components/BriefShare"; // [2026-12-30] 테마별 "사진 공유"
 const UsThemesPanel = dynamic(() => import("./UsThemesPanel"), { ssr: false, loading: () => <p className="ec-empty">미국 테마를 불러오는 중…</p> });
 
 // [2026-12-18] 이 화면 광고 자리 — 그동안 본문 광고가 하나도 없었습니다(휴대폰에서 화면 41장 길이).
@@ -170,6 +171,22 @@ function ThemeDirectory() {
 function UsPeers({ data, theme, onOpen }) {
   const us = usThemesForKorean(data, theme);
   if (!us.length) return null;
+  // [2026-12-30] 시세를 끈 동안: 등락률 없이 이어지는 미국 종목 이름만
+  if (!SHOW_PRICES) {
+    const names = [...new Map(us.flatMap((t) => t.stocks).map((s) => [s.t, s.n])).values()];
+    return (
+      <p className="us-peers">
+        <i>관련 미국 종목</i>
+        <span>
+          {names.slice(0, 6).join(", ")}
+          {names.length > 6 ? ` 외 ${names.length - 6}개` : ""}
+        </span>
+        <button type="button" className="us-peers-more" onClick={() => onOpen(us[0].theme)}>
+          미국 종목 보기
+        </button>
+      </p>
+    );
+  }
   const seen = new Set();
   const picks = [];
   for (const t of us) {
@@ -204,17 +221,20 @@ export default function ThemesClient() {
   const [market, setMarket] = useState("kr");
   const [usData, setUsData] = useState(null); // 한국 테마 아래 "미국에서는" 한 줄에 쓰는 자료
   useEffect(() => {
-    if (!SHOW_PRICES) return; // [2026-12-07] 시세 끄기 — 미국 테마 시세(야후)를 받지 않음
+    // [2026-12-30] 시세를 끈 동안에도 미국 "테마 — 종목" 정리는 보여 줍니다(/api/us-themes 가 시세 없이 목록만 줌)
     if (new URLSearchParams(window.location.search).get("m") === "us") setMarket("us");
     loadUsThemes().then(setUsData);
   }, []);
-  const pickMarket = (m) => {
+  const pickMarket = (m, { ut = null, q = "" } = {}) => {
     setMarket(m);
-    setQuery("");
+    setQuery(q);
     try {
       const u = new URL(window.location.href);
-      if (m === "us") u.searchParams.set("m", "us");
-      else {
+      if (m === "us") {
+        u.searchParams.set("m", "us");
+        if (ut) u.searchParams.set("ut", ut); // 이 미국 테마를 펼친 채로 열기(UsThemesPanel 이 읽음)
+        else u.searchParams.delete("ut");
+      } else {
         u.searchParams.delete("m");
         u.searchParams.delete("ut");
       }
@@ -324,6 +344,11 @@ export default function ThemesClient() {
     if (group === "전체") return THEMES;
     return THEMES.filter((t) => groupOfTheme(t.theme) === group);
   }, [query, group]);
+  const usHits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || !usData?.themes) return 0;
+    return usData.themes.filter((t) => t.theme.toLowerCase().includes(q) || t.stocks.some((s) => s.n.toLowerCase().includes(q) || s.t.toLowerCase() === q)).length;
+  }, [query, usData]);
   // 휴대폰에서 분야 단추가 옆으로 길게 늘어서므로, 고른 분야 단추가 화면 안에 보이게 살짝 밀어 줌
   useEffect(() => {
     try {
@@ -355,6 +380,13 @@ export default function ThemesClient() {
               이 테마 속보 보기 →
             </Link>
           )}
+          <ThemeShare
+            data={{
+              title: `${group.theme} 관련주`,
+              kr: group.stocks.map((s) => ({ name: s.name, code: s.code, market: s.market })),
+              us: usThemesForKorean(usData, group.theme).map((t) => ({ theme: t.theme, stocks: t.stocks })),
+            }}
+          />
           {isPoliticalTheme(group.theme) && (
             <span className="political-tag">
               <ShieldAlert size={12} />정치테마주 — 사업 실적과 무관한 인맥 기반 편입, 투자 주의
@@ -363,7 +395,7 @@ export default function ThemesClient() {
         </div>
 
         {/* [2026-11-18] 이 테마와 이어지는 미국 종목 한 줄 — 밤사이 미국에서 어땠는지 바로 보이게. 없으면 아무것도 안 그림 */}
-        <UsPeers data={usData} theme={group.theme} onOpen={() => pickMarket("us")} />
+        <UsPeers data={usData} theme={group.theme} onOpen={(ut) => pickMarket("us", { ut })} />
 
         <table className="stock-table">
           <thead>
@@ -450,7 +482,7 @@ export default function ThemesClient() {
         {/* [2026-12-15] 이 화면에는 큰 제목(h1)이 없었음 — 검색엔진이 "이 페이지가 무엇인지" 읽는 가장 중요한 한 줄이라 추가 */}
         <h1 style={{ fontSize: 22, fontWeight: 800, margin: "0 0 6px", color: "var(--ink)", letterSpacing: "-0.01em" }}>관련주 모음 · 테마주 모음</h1>
         <p style={{ fontSize: 13.5, color: "var(--ink-muted)", margin: "0 0 18px", lineHeight: 1.6 }}>
-          테마 {THEMES.length}개에 묶인 관련주를 한곳에 모았습니다. 테마나 종목 이름으로 찾아보세요.
+          한국 테마 {THEMES.length}개와 미국 테마의 관련주를 한곳에 모았습니다. 테마나 종목 이름으로 찾아보세요.
         </p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
           <div className="search-box" style={{ marginBottom: 0 }}>
@@ -458,7 +490,7 @@ export default function ThemesClient() {
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={market === "us" ? "미국 테마·종목 검색 (예: 원전, 엔비디아, NVDA)" : "테마·종목 이름 검색"} />
           </div>
           {/* [2026-11-18] 한국 | 미국 — 같은 화면에서 바꿔 보기 */}
-          <div className="range-toggle market-toggle" role="tablist" aria-label="시장 선택" style={SHOW_PRICES ? undefined : { display: "none" }}>
+          <div className="range-toggle market-toggle" role="tablist" aria-label="시장 선택">
             <button type="button" role="tab" aria-selected={market === "kr"} className={`range-toggle-btn ${market === "kr" ? "active" : ""}`} onClick={() => pickMarket("kr")}>
               한국
             </button>
@@ -485,6 +517,13 @@ export default function ThemesClient() {
         </div>
 
         {market === "us" && <UsThemesPanel query={query} onPickKorean={pickKorean} />}
+
+        {/* [2026-12-30] 한국 화면에서 "엔비디아"처럼 미국 종목을 찾으면 미국 쪽 결과로 가는 단추 */}
+        {market === "kr" && usHits > 0 && (
+          <button type="button" className="us-hit" onClick={() => pickMarket("us", { q: query })}>
+            미국 테마에서도 "{query.trim()}" 결과 {usHits}개를 찾았어요 <b>보기</b>
+          </button>
+        )}
 
         {market === "kr" && (<>
         {/* [2026-12-07] 요즘 뜨는 테마 순위 — 검색 중에는 숨김 */}

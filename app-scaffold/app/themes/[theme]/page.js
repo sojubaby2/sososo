@@ -36,6 +36,8 @@ import { decodeEntities } from "../../../lib/decodeEntities";
 import { memo } from "../../../lib/memoCache";
 import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { extractThemes } from "../../../lib/todayBrief";
+import { usPeersOf } from "../../../lib/usPeers"; // [2026-12-30] 이어지는 미국 종목
+import { ThemeShare } from "../../../components/BriefShare"; // [2026-12-30] "사진 공유" 단추
 
 // 화면을 요청 때마다 만듭니다(계산이 가벼움 — 파일에 있는 목록 + 메모리에 보관한 숫자).
 export const dynamic = "force-dynamic";
@@ -179,6 +181,8 @@ export default async function ThemeDetailPage({ params }) {
   const v = buildView(theme, tm);
   const { kw, members, table } = v;
   const n = members.length;
+  const us = usPeersOf(theme);
+  const usNames = [...new Map(us.flatMap((t) => t.stocks).map((x) => [x.t, x.n])).values()];
 
   // [2026-12-04 고침] 속보 한 건의 테마는 항목 바깥(it.themes)이 아니라 첫 번째 종목에 붙어 저장됩니다.
   //   홈 화면과 같은 함수(extractThemes)로 읽어야 속보가 잡힙니다 — 처음엔 it.themes를 봐서 이 칸이 항상 비어 있었음.
@@ -230,6 +234,9 @@ export default async function ThemeDetailPage({ params }) {
     SHOW_PRICES
       ? { q: `${kw} 테마주는 최근 얼마나 움직였나요?`, a: answerTrend }
       : { q: `${kw} 테마에 최근 어떤 뉴스가 있었나요?`, a: answerNews },
+    ...(usNames.length
+      ? [{ q: `${kw} 관련 미국 주식은 무엇이 있나요?`, a: `${kw} 테마와 사업이 이어지는 미국 종목으로는 ${usNames.slice(0, 12).join(", ")}${usNames.length > 12 ? " 등" : ""}이 있습니다. 미국에서 이 종목들에 뉴스가 나오면 다음 날 한국 ${kw} 관련주에도 관심이 옮겨 오는 경우가 있습니다.` }]
+      : []),
   ];
 
   const pageUrl = `${SITE_URL}${themePath(theme)}`;
@@ -282,6 +289,7 @@ export default async function ThemeDetailPage({ params }) {
               <span className="sc-mkt">{n}종목</span>
             </h1>
           </div>
+          <ThemeShare data={{ title: `${kw} 관련주`, kr: members.map((x) => ({ name: x.name, code: x.code, market: x.market })), us }} />
         </header>
 
         <section className="panel stock-section">
@@ -354,6 +362,29 @@ export default async function ThemeDetailPage({ params }) {
             {SHOW_PRICES ? "종목 이름을 누르면 차트와 그 종목의 최근 속보를 볼 수 있습니다." : "종목 이름을 누르면 그 종목의 최근 속보와 공시를 볼 수 있습니다."}
           </p>
         </section>
+
+        {/* [2026-12-30] 이어지는 미국 종목 — 재성님: "우리 저번에 관련주에 미국꺼도 정리하지 않았었나?" 시세 없이 이름·티커만 */}
+        {us.length > 0 && (
+          <section className="panel stock-section">
+            <h2 className="stock-h2">{kw} 관련 미국 종목</h2>
+            {us.map((t) => (
+              <div key={t.theme} className="us-group">
+                <h3>
+                  <Link href={`/themes?m=us&ut=${encodeURIComponent(t.theme)}`} prefetch={false}>
+                    {t.theme}
+                  </Link>
+                </h3>
+                <ul>
+                  {t.stocks.map((x) => (
+                    <li key={x.t}>
+                      {x.n} <span className="mono">{x.t}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        )}
 
         <AdSlot />
 

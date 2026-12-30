@@ -17,6 +17,10 @@
 //   · lib/blogPostsKeyword.js — 지금 검색어편 5편 (제목 맨 앞에 검색어를 둔 글)
 // 합치면 101편입니다.
 //
+// [2026-12-30 변경] 다섯 번째 파일(lib/blogPostsSecurity.js)을 추가했습니다.
+//   · lib/blogPostsSecurity.js — 해킹·보안편 3편 (AI 해킹, 화이트해커, 은행 해킹)
+// 합치면 104편입니다.
+//
 // 앞으로 글을 더 추가할 때는 세 파일 중 아무 데나 넣어도 되고, 새 파일을
 // 만들어 아래 import에 한 줄 추가해도 됩니다 — 목록 정렬(최신순)과
 // 주소(/blog/슬러그)는 app/blog 쪽에서 알아서 처리하므로 여기서 순서를
@@ -33,5 +37,6 @@ import { blogPosts as classicBlogPosts } from "./blogPosts";
 import { modernBlogPosts } from "./blogPostsModern";
 import { recentBlogPosts } from "./blogPostsRecent";
 import { keywordBlogPosts } from "./blogPostsKeyword";
+import { securityBlogPosts } from "./blogPostsSecurity";
 
-export const blogPosts = [...classicBlogPosts, ...modernBlogPosts, ...recentBlogPosts, ...keywordBlogPosts];
+export const blogPosts = [...classicBlogPosts, ...modernBlogPosts, ...recentBlogPosts, ...keywordBlogPosts, ...securityBlogPosts];

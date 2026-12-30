@@ -35,7 +35,7 @@ export default function ThemeTrendBoard() {
           <TrendingUp size={16} aria-hidden="true" /> 요즘 뜨는 테마 순위
         </h2>
         <p className="tt-sub">
-          {t.label} 속보 {t.total}건 중 각 테마가 차지한 비중{t.hasPrev ? ` · ${t.prevLabel}과 비교` : ""} · 주가가 아니라 뉴스가 몰리는 정도입니다
+          {t.label} 속보 {t.total}건 중 각 테마가 차지한 비중{t.hasPrev ? ` · ${t.prevLabel}${/일$/.test(t.prevLabel) ? "과" : "와"} 비교` : ""} · 주가가 아니라 뉴스가 몰리는 정도입니다
         </p>
       </div>
       <ol className="tt-grid">

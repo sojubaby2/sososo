@@ -16,6 +16,7 @@ import Link from "next/link";
 import Header from "../../components/Header";
 import AdSlot from "../../components/AdSlot";
 import { NextEventCard, KeyEventList, TvEconCalendar } from "../../components/EconCalendar";
+import { CalendarShare } from "../../components/BriefShare"; // [2026-12-30] "사진 공유" 단추
 
 export const metadata = {
   title: "경제 캘린더 — 미국 금리(FOMC)·CPI·고용 발표 일정, 한국 시간 | 뉴스매매",
@@ -36,7 +37,10 @@ export default function CalendarPage() {
     <div>
       <Header />
       <main className="stock-page market-page ec-page">
-        <h1 className="mk-title">경제 캘린더</h1>
+        <div className="ec-titlebar">
+          <h1 className="mk-title">경제 캘린더</h1>
+          <CalendarShare />
+        </div>
         <p className="stock-asof">국내 · 해외 주요 발표 일정 · 모든 시각은 한국 시간</p>
 
         <NextEventCard />

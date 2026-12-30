@@ -5020,10 +5020,10 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 .bf-shot-head button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--ink-muted); cursor: pointer; }
 .bf-shot-view { flex: 1 1 auto; min-height: 0; overflow: auto; border-block: 1px solid var(--border); background: var(--surface-2); }
 .bf-shot-view img { display: block; width: 100%; height: auto; }
-.legal-page .bf-shot-tip { margin: 0; padding: 10px 16px 0; font-size: 13px; color: var(--ink-muted); }
+.bf-shot .bf-shot-tip { margin: 0; padding: 10px 16px 0; font-size: 13px; color: var(--ink-muted); }
 .bf-shot-acts { display: flex; gap: 8px; padding: 12px 16px; }
-.legal-page .bf-shot-acts > * { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 46px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
-.legal-page .bf-shot-acts > .main { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.bf-shot .bf-shot-acts > * { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 46px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.bf-shot .bf-shot-acts > .main { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .bf-share-btn:focus-visible, .bf-shot-acts > *:focus-visible, .bf-shot-head button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 @media (max-width: 760px) { .bf-share-btn { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .bf-share-btn .spin { animation: none; } }
@@ -5043,4 +5043,39 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 @media (max-width: 760px) { .bf-kicker { gap: 8px; } .bf-share-btn { padding: 0 11px; } }
 /* [2026-12-30] 아이폰: 브리핑 사진만은 길게 눌러 사진첩에 저장할 수 있게(사이트 전체의 "드래그 방지"에서 제외) */
 .bf-shot .bf-shot-view img { -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; pointer-events: auto; }
-.legal-page .bf-shot-tip { word-break: keep-all; line-height: 1.5; }
+.bf-shot .bf-shot-tip { word-break: keep-all; line-height: 1.5; }
+/* [2026-12-30] 경제 캘린더 "사진 공유" 단추와 사진 속 모양 */
+.ec-titlebar { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.ec-titlebar .mk-title { margin: 0; }
+.bs-shot .ec-page { max-width: none; padding: 24px 24px 22px; }
+.bs-shot .ec-digit b { min-width: 96px; }
+
+/* [2026-12-30] 미국 관련주(시세 없이) · 테마별 "사진 공유" */
+.theme-heading .bf-share { margin-left: auto; }
+.stock-head .bf-share { align-self: center; }
+@media (max-width: 760px) { .theme-heading .bf-share, .stock-head .bf-share { margin-left: 0; } }
+.ust-n { flex: none; font-size: 12px; color: var(--ink-soft); }
+.us-hit { display: block; width: 100%; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.us-hit b { margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.us-hit:hover { background: var(--surface-2); }
+.us-hit:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.us-group + .us-group { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.us-group h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 700; }
+.us-group h3 a { color: var(--ink); text-decoration: none; }
+.us-group h3 a:hover { text-decoration: underline; }
+.us-group ul { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.us-group li { font-size: 14px; color: var(--ink); }
+.us-group li span { font-size: 12px; color: var(--ink-soft); }
+@media (max-width: 760px) {
+  .market-toggle { width: 100%; margin-left: 0; }
+  .market-toggle .range-toggle-btn { flex: 1; min-height: 40px; font-size: 14px; }
+}
+/* 사진 속 모양 */
+.bs-shot .bs-theme { max-width: none; margin: 0; padding: 24px 24px 22px; }
+.bs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 18px; margin: 0; padding: 0; list-style: none; }
+.bs-grid li { padding: 9px 0; border-top: 1px solid var(--border); }
+.bs-grid b { display: block; font-size: 15.5px; font-weight: 600; color: var(--ink); word-break: keep-all; }
+.bs-grid span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-soft); }
+.bs-sub { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: var(--ink-muted); }
+.stock-h2 + .bs-sub { margin-top: 0; }
+.bs-line { margin: 0; font-size: 15px; line-height: 1.7; color: var(--ink); word-break: keep-all; }

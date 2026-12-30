@@ -16,9 +16,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, Share2, Download, Copy, Check, X, Loader2 } from "lucide-react";
-import { makeBriefImage } from "../lib/briefImage";
+import { makeBriefImage, makeCalendarImage, makeThemeImage } from "../lib/briefImage";
+
+// [2026-12-30] 경제 캘린더용 — 재성님: "경제캘린더도 버튼 만들어줘"
+export function CalendarShare() {
+  return <PhotoShare label="경제 일정" make={() => makeCalendarImage(90)} file={() => `calendar-${new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10)}`} alt="뉴스매매 경제 캘린더: 앞으로 90일 주요 발표 일정" />;
+}
+
+// [2026-12-30] 테마별 관련주(한국 + 미국). data 는 lib/briefImage.js 의 makeThemeImage 에 그대로 넘김
+export function ThemeShare({ data }) {
+  return <PhotoShare label="관련주" make={() => makeThemeImage(data)} file={() => `theme-${new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10)}`} alt={`뉴스매매: ${data.title}`} />;
+}
 
 export default function BriefShare({ path, slug, title }) {
+  return <PhotoShare label="브리핑" make={() => makeBriefImage(path)} file={() => `briefing-${slug}`} alt={`뉴스매매 브리핑: ${title}`} />;
+}
+
+// 단추 + 미리보기 창(공용). make: 사진(PNG)을 만들어 돌려주는 함수, file: 파일 이름(영어)
+function PhotoShare({ label, make: makeImage, file: fileName, alt }) {
   const [state, setState] = useState("idle"); // idle | busy | error
   const [shot, setShot] = useState(null); // { url, file }
   const [copied, setCopied] = useState(false);
@@ -42,12 +57,12 @@ export default function BriefShare({ path, slug, title }) {
     if (state === "busy") return;
     setState("busy");
     try {
-      const blob = await makeBriefImage(path);
-      const file = new File([blob], `newsmeme-briefing-${slug}.png`, { type: "image/png" });
+      const blob = await makeImage();
+      const file = new File([blob], `newsmeme-${fileName()}.png`, { type: "image/png" });
       setShot({ url: URL.createObjectURL(blob), file });
       setState("idle");
     } catch (e) {
-      console.error("[briefing image]", e);
+      console.error("[photo share]", e);
       setState("error");
     }
   }
@@ -77,17 +92,17 @@ export default function BriefShare({ path, slug, title }) {
         <span aria-live="polite">{state === "busy" ? "만드는 중" : state === "error" ? "다시 시도하기" : "사진 공유"}</span>
       </button>
       {shot && (
-        <dialog ref={dlg} className="bf-shot" aria-label="브리핑 사진" onClose={() => setShot(null)} onClick={(e) => e.target === dlg.current && dlg.current.close()}>
+        <dialog ref={dlg} className="bf-shot" aria-label={`${label} 사진`} onClose={() => setShot(null)} onClick={(e) => e.target === dlg.current && dlg.current.close()}>
           <div className="bf-shot-in">
             <div className="bf-shot-head">
-              <b>브리핑 사진이 준비됐어요</b>
+              <b>{label} 사진이 준비됐어요</b>
               <button type="button" onClick={() => dlg.current.close()} aria-label="닫기">
                 <X size={20} aria-hidden="true" />
               </button>
             </div>
             <div className="bf-shot-view">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={shot.url} alt={`뉴스매매 브리핑: ${title}`} />
+              <img src={shot.url} alt={alt} />
             </div>
             {ios ? (
               <p className="bf-shot-tip">
