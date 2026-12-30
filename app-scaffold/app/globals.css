@@ -5041,3 +5041,6 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 .bs-foot > b { color: #fff; }
 .bf-kicker > * { flex: none; white-space: nowrap; }
 @media (max-width: 760px) { .bf-kicker { gap: 8px; } .bf-share-btn { padding: 0 11px; } }
+/* [2026-12-30] 아이폰: 브리핑 사진만은 길게 눌러 사진첩에 저장할 수 있게(사이트 전체의 "드래그 방지"에서 제외) */
+.bf-shot .bf-shot-view img { -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; pointer-events: auto; }
+.legal-page .bf-shot-tip { word-break: keep-all; line-height: 1.5; }

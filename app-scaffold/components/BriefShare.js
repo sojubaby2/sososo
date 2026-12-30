@@ -7,6 +7,13 @@
 //   왜 바로 공유 창을 안 띄우나: 브라우저는 "방금 손으로 누른 순간"에만 공유 창을 허락합니다. 사진을 만드는 몇 초 사이에
 //   그 허락이 끝나서 막히기 때문에, 다 만든 뒤 한 번 더 눌러 공유하게 했습니다.
 
+//
+// [2026-12-30] 재성님: "핸드폰에서 사진저장하기 눌러도 사진첩에 저장이 안돼 / 아이폰 기준"
+//   아이폰은 웹페이지의 "내려받기"를 사진첩이 아니라 "파일" 앱에 넣습니다. 사진첩에 넣는 길은 두 가지뿐입니다.
+//     ① 공유 창의 "이미지 저장"   ② 사진을 길게 눌러 "사진 앱에 저장"
+//   그래서 아이폰에서는 "사진첩에 저장" 단추가 ①을 열고, ②도 되게 길게 누르기를 이 사진에서만 풀었습니다(globals.css).
+//   공유 창에 글(title·text)을 같이 넘기면 "이미지 저장"이 안 보일 수 있어 사진 파일만 넘깁니다.
+
 import { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, Share2, Download, Copy, Check, X, Loader2 } from "lucide-react";
 import { makeBriefImage } from "../lib/briefImage";
@@ -16,9 +23,14 @@ export default function BriefShare({ path, slug, title }) {
   const [shot, setShot] = useState(null); // { url, file }
   const [copied, setCopied] = useState(false);
   const [touch, setTouch] = useState(false);
+  const [ios, setIos] = useState(false);
   const dlg = useRef(null);
 
-  useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
+  useEffect(() => {
+    setTouch(window.matchMedia("(pointer: coarse)").matches);
+    // 요즘 아이패드는 자기를 맥이라고 알려서 손가락 터치 여부로 구분
+    setIos(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  }, []);
   useEffect(() => {
     if (shot && dlg.current && !dlg.current.open) dlg.current.showModal();
     return () => {
@@ -41,7 +53,7 @@ export default function BriefShare({ path, slug, title }) {
   }
   async function share() {
     try {
-      await navigator.share({ files: [shot.file], title: `뉴스매매 브리핑 — ${title}` });
+      await navigator.share({ files: [shot.file] });
     } catch {
       // 공유 창을 닫음
     }
@@ -77,9 +89,33 @@ export default function BriefShare({ path, slug, title }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={shot.url} alt={`뉴스매매 브리핑: ${title}`} />
             </div>
-            {touch && !canShare && <p className="bf-shot-tip">저장이 안 되면 사진을 길게 눌러 저장하세요.</p>}
+            {ios ? (
+              <p className="bf-shot-tip">
+                {canShare ? (
+                  <>
+                    아래 단추를 누르고, 뜨는 창에서 <b>이미지 저장</b>을 누르면 사진첩에 들어가요.
+                  </>
+                ) : (
+                  <>
+                    위 사진을 <b>길게 눌러</b> 나오는 메뉴에서 저장을 누르면 사진첩에 들어가요.
+                  </>
+                )}
+              </p>
+            ) : (
+              touch && !canShare && <p className="bf-shot-tip">저장이 안 되면 사진을 길게 눌러 저장하세요.</p>
+            )}
             <div className="bf-shot-acts">
-              {canShare && (
+              {ios && canShare && (
+                <button type="button" className="main" onClick={share}>
+                  <Download size={16} aria-hidden="true" /> 사진첩에 저장
+                </button>
+              )}
+              {ios && canShare && (
+                <button type="button" onClick={share}>
+                  <Share2 size={16} aria-hidden="true" /> 공유하기
+                </button>
+              )}
+              {!ios && canShare && (
                 <button type="button" className="main" onClick={share}>
                   <Share2 size={16} aria-hidden="true" /> 공유하기
                 </button>
@@ -89,9 +125,16 @@ export default function BriefShare({ path, slug, title }) {
                   {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />} {copied ? "복사됐어요" : "사진 복사"}
                 </button>
               )}
-              <a href={shot.url} download={shot.file.name}>
-                <Download size={16} aria-hidden="true" /> 사진 저장
-              </a>
+              {!ios && (
+                <a href={shot.url} download={shot.file.name}>
+                  <Download size={16} aria-hidden="true" /> 사진 저장
+                </a>
+              )}
+              {ios && !canShare && (
+                <button type="button" onClick={() => dlg.current.close()}>
+                  닫기
+                </button>
+              )}
             </div>
           </div>
         </dialog>
