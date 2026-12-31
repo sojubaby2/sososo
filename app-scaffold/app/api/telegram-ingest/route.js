@@ -23,6 +23,9 @@
 // 위함. 자세한 배경은 lib/runStatus.js 상단 설명 참고.
 import { getRedis } from "../../../lib/redis";
 import { econResultOf } from "../../../lib/econEvents";
+// [2026-12-30 추가] 미국·해외 뉴스 — lib/usFeed.js(번역·관련주), lib/usMatch.js(미국 종목 찾기·[미국]/[해외] 구분)
+import { buildUsItem, cleanUsTitle, countUsPublished, isUsChannel, channelName } from "../../../lib/usFeed";
+import { findUsStocks, regionOf, withRegion } from "../../../lib/usMatch";
 import { recordRun, RUN_TELEGRAM, countIngest, logRejected } from "../../../lib/runStatus";
 import {
   extractMatchCandidates,
@@ -521,6 +524,57 @@ export async function POST(request) {
     return Response.json({ published: false, reason: "광고성 태그로 제외됨" });
   }
 
+  // ── [2026-12-30 추가] 미국·해외 뉴스를 한국어로 올리는 길 ──
+  //   재성님: "해외뉴스도 띄우고싶거든 번역된 한국말로 … 제목 앞에 [해외] 또는 [미국] 표시"
+  //   ① 미국 뉴스 전용 채널 글은 전부 여기로 ② 한국 채널의 미국 뉴스 중 한국 관련주가 없어 버려지던 것도 여기로
+  const tryUsNews = async ({ title: t, body = "", link, region = "", strict }) => {
+    let built;
+    try {
+      built = await buildUsItem(redis, { title: t, body, link, region, strict });
+    } catch (err) {
+      await logIngest({ stage: "오류", step: "해외뉴스(AI 호출)", error: String(err.message || err).slice(0, 300) });
+      return Response.json({ error: "해외뉴스 처리 실패: " + String(err.message || err) }, { status: 500 });
+    }
+    await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
+    if (!built.ok || hasProfanity(built.item.title)) {
+      const reason = built.ok ? "제목에 비속어" : built.reason;
+      await logIngest({ stage: "제외", reason, title: t.slice(0, 80) });
+      return Response.json({ published: false, reason });
+    }
+    const it = built.item;
+    const result = await publishFeedItem(
+      redis,
+      {
+        id: key,
+        keyword: "속보",
+        title: withRegion(it.title, it.region),
+        summary: it.summary,
+        link,
+        pubDate: date || new Date().toISOString(),
+        matches: it.matches,
+        source: "telegram",
+        channel,
+        region: it.region,
+        usMatches: it.usMatches,
+        ...(it.title !== t ? { titleOrig: t } : {}),
+      },
+      []
+    );
+    if (result.published) {
+      await countUsPublished(redis);
+      await logIngest({ stage: "게재", title: it.title.slice(0, 80), matchCount: it.matches.length, region: it.region });
+    } else {
+      await logIngest({ stage: "제외", reason: "같은 이야기 중복", title: it.title.slice(0, 80) });
+    }
+    return Response.json(result);
+  };
+  if (isUsChannel(channel)) {
+    const url = extractArticleUrl(rawText);
+    const t = cleanUsTitle(rawText);
+    // 기사 링크가 없는 채널(월터 블룸버그)은 그 텔레그램 글을 원문으로 연결
+    return tryUsNews({ title: t, body: rawText.replace(/https?:\/\/\S+/g, "").slice(0, 600), link: url || `https://t.me/${channelName(channel)}/${messageId}`, strict: true });
+  }
+
   const { title: rawTitle, summary: telegramSummary } = splitMessageText(rawText);
   if (!rawTitle) {
     await logIngest({ stage: "제외", reason: "빈 메시지" });
@@ -547,7 +601,7 @@ export async function POST(request) {
     await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
     const result = await publishFeedItem(
       redis,
-      { id: key, keyword: "속보", title: t, summary: "", link: articleUrl || "https://newsmeme.co.kr/calendar", pubDate: date || new Date().toISOString(), matches: [], source: "telegram", channel, econ: hit.label },
+      { id: key, keyword: "속보", title: t, summary: "", link: articleUrl || "https://newsmeme.co.kr/calendar", pubDate: date || new Date().toISOString(), matches: [], source: "telegram", channel, econ: hit.label, region: "미국" }, // [2026-12-30] "해외" 단추에도 나오게
       []
     );
     await logIngest({ stage: "게재", title: t.slice(0, 80), matchCount: 0, econ: hit.kind });
@@ -648,6 +702,12 @@ export async function POST(request) {
   }
 
   const candidates = extractMatchCandidates(title, summary, universe.companyList);
+  // [2026-12-30] 한국 관련주가 없는 미국·해외 뉴스는 버리지 않고 미국 관련주를 붙여 올림(미국 종목이 제목에 있을 때만)
+  const foreignRegion = regionOf(title, { krNames: candidates.titleSubject ? [candidates.titleSubject.name] : [] });
+  const canGoUs = Boolean(foreignRegion) && findUsStocks(title, 1).length > 0;
+  if (candidates.stockCount === 0 && canGoUs) {
+    return tryUsNews({ title, body: summary, link: articleUrl, region: foreignRegion, strict: false });
+  }
   if (candidates.stockCount === 0) {
     await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
     await logIngest({
@@ -680,8 +740,11 @@ export async function POST(request) {
     return Response.json({ error: String(err.message || err) }, { status: 500 });
   }
 
-  await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
   const matches = finalizeMatches(rawMatches, universe.priceMap);
+  if (matches.length === 0 && canGoUs) {
+    return tryUsNews({ title, body: summary, link: articleUrl, region: foreignRegion, strict: false });
+  }
+  await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
 
   if (matches.length === 0) {
     await logIngest({ stage: "제외", reason: "관련 종목/테마 없음", title: String(title).slice(0, 80) });
@@ -695,6 +758,11 @@ export async function POST(request) {
   const titleOrig = titleKo ? title : "";
   if (titleKo) title = titleKo;
   if (titleKo && rawMatches.summaryKo && !hasProfanity(rawMatches.summaryKo)) summary = rawMatches.summaryKo;
+
+  // [2026-12-30] 미국·해외 뉴스면 제목 앞에 표시 + 제목에 나온 미국 종목 붙이기(글자 비교라 AI 비용 없음)
+  const region = regionOf(title, { krNames: matches.map((m) => m.name) });
+  const usMatches = findUsStocks(title, 4);
+  title = withRegion(title, region);
 
   const result = await publishFeedItem(
     redis,
@@ -713,6 +781,8 @@ export async function POST(request) {
       source: "telegram",
       channel,
       ...(titleOrig ? { titleOrig } : {}),
+      ...(region ? { region } : {}),
+      ...(usMatches.length ? { usMatches } : {}),
     },
     []
   );

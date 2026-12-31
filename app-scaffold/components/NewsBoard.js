@@ -43,6 +43,7 @@ import { useNow } from "../lib/homeBoot";
 import { Fragment, useEffect, useState } from "react";
 import { ChevronRight, AlertTriangle, ShieldAlert, ExternalLink } from "lucide-react";
 import StockChip from "./StockChip";
+import UsChips, { usFirst } from "./UsStocks"; // [2026-12-30] 미국 종목 칩(한국 종목과 같은 줄)
 import NewsShare from "./NewsShare"; // [2026-12-29] 속보 공유 단추
 import { seenIndex } from "../lib/lastSeen"; // [2026-12-29] "지난번에 여기까지 봤어요" 줄
 import LivePct from "./LivePct"; // [2026-11-04] 등락률 칸을 부드럽게
@@ -161,12 +162,15 @@ function Flags({ n }) {
 }
 
 function Chips({ n }) {
-  if (!n.stocks?.length) return null;
+  if (!n.stocks?.length && !n.usStocks?.length) return null;
+  const us = <UsChips list={n.usStocks} />;
   return (
     <div className="chip-row nb-chips">
+      {usFirst(n) && us}
       {n.stocks.map((s) => (
         <StockChip key={s.code} name={s.name} code={s.code} market={s.market} change={s.change} pending={s.pending} catalyst={s.catalyst} news={s.newsCount} />
       ))}
+      {!usFirst(n) && us}
     </div>
   );
 }
@@ -265,8 +269,8 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false, see
           {dense && <Chips n={lead} />}
           <div className="nb-actions">
             <OriginalLink n={lead} />
-            <NewsShare text={leadT.text} stocks={lead.stocks} />
-            {dense && lead.theme && !lead.econ && (
+            <NewsShare text={leadT.text} stocks={lead.stocks} us={lead.usStocks} region={lead.region} />
+            {dense && lead.themes?.length > 0 && (
               <a className="nb-themelink" href={`/themes?theme=${encodeURIComponent(lead.theme)}`}>
                 {lead.theme} 테마 전체 보기
               </a>
@@ -361,7 +365,13 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false, see
                     <span className="nb-head-text">{tt.text}</span>
                     <Flags n={n} />
                   </span>
-                  {lead0 ? (
+                  {usFirst(n) && n.usStocks[0] ? (
+                    <span className="nb-leadstk">
+                      <span className="nm">{n.usStocks[0].n}</span>
+                      <span className="more mono">{n.usStocks[0].t}</span>
+                      {n.usStocks.length + n.stocks.length > 1 && <span className="more mono">+{n.usStocks.length + n.stocks.length - 1}</span>}
+                    </span>
+                  ) : lead0 ? (
                     <span className="nb-leadstk">
                       <span className="nm">{lead0.name}</span>
                       <LivePct value={lead0.change} pending={lead0.pending} empty="—" news={lead0.newsCount} />
@@ -379,7 +389,7 @@ export default function NewsBoard({ items, newIds, ad = null, dense = false, see
                     <Reasons n={n} />
                     <div className="nb-actions">
                       <OriginalLink n={n} />
-                      <NewsShare text={tt.text} stocks={n.stocks} />
+                      <NewsShare text={tt.text} stocks={n.stocks} us={n.usStocks} region={n.region} />
                       <span className="nb-ago">{agoText(m)}</span>
                     </div>
                   </div>

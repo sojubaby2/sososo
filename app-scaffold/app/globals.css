@@ -5079,3 +5079,7 @@ header.site-header, .site-header { background: var(--deep); -webkit-backdrop-fil
 .bs-sub { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: var(--ink-muted); }
 .stock-h2 + .bs-sub { margin-top: 0; }
 .bs-line { margin: 0; font-size: 15px; line-height: 1.7; color: var(--ink); word-break: keep-all; }
+
+/* [2026-12-30] 속보의 미국 종목 칩 — 한국 종목 칩과 같은 모양, 코드 자리에 티커 */
+a.us-chip { text-decoration: none; }
+.mh2-chip.us-chip .code { font-family: var(--font-mono, "IBM Plex Mono", monospace); font-size: 11.5px; font-weight: 400; color: var(--ink-soft); }

@@ -10,11 +10,12 @@ import { Share2, Check } from "lucide-react";
 
 const SITE = "https://newsmeme.co.kr";
 
-export default function NewsShare({ text, stocks = [], className = "nb-share", size = 13 }) {
+export default function NewsShare({ text, stocks = [], us = [], region = null, className = "nb-share", size = 13 }) {
   const [done, setDone] = useState(false);
   async function share() {
     const names = stocks.slice(0, 3).map((s) => s.name).join(", ");
-    const body = `${text}${names ? `\n관련주: ${names}` : ""}`;
+    const usNames = us.slice(0, 3).map((s) => `${s.n}(${s.t})`).join(", "); // [2026-12-30] 미국 관련주
+    const body = `${region ? `[${region}] ` : ""}${text}${names ? `\n관련주: ${names}` : ""}${usNames ? `\n미국 관련주: ${usNames}` : ""}`;
     const url = stocks[0]?.code ? `${SITE}/stock/${stocks[0].code}` : `${SITE}/`;
     // PC의 공유 창은 카카오톡이 없어서 불편 → 손가락으로 쓰는 기기에서만 공유 창, PC는 복사
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {

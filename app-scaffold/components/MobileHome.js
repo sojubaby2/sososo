@@ -29,6 +29,7 @@ import { openStockChart } from "../lib/openStockChart";
 import { useWatchlist } from "../lib/watchlist";
 import { useKeywords, matchKeyword } from "../lib/keywords"; // [2026-12-29] 관심 키워드
 import { seenIndex } from "../lib/lastSeen";
+import UsChips, { usFirst } from "./UsStocks"; // [2026-12-30] 미국 종목 칩(한국 종목과 같은 줄)
 import NewsShare from "./NewsShare";
 import { useNavBadges } from "./Header";
 import LivePct from "./LivePct"; // [2026-11-04] 등락률 칸을 부드럽게
@@ -267,8 +268,12 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
   const s0 = stocks[0];
   const p = kstParts(n.ts);
   const hasSum = n.summary && n.summary !== n.headline;
-  const shown = open ? stocks.slice(0, 8) : stocks.slice(0, ROW_CHIPS);
-  const more = stocks.length - shown.length;
+  // [2026-12-30] 접혀 있을 때는 한국·미국 합쳐 세 개. 미국 뉴스는 미국 종목이 먼저, 한국 종목이 있으면 최소 한 자리는 남김
+  const us = n.usStocks || [];
+  const usN = open ? us.length : usFirst(n) ? Math.min(us.length, stocks.length ? ROW_CHIPS - 1 : ROW_CHIPS) : Math.max(0, Math.min(us.length, ROW_CHIPS - stocks.length));
+  const usChips = <UsChips list={us.slice(0, usN)} className="mh2-chip" mobile />;
+  const shown = open ? stocks.slice(0, 8) : stocks.slice(0, usFirst(n) ? ROW_CHIPS - usN : ROW_CHIPS);
+  const more = stocks.length - shown.length + (usFirst(n) || open ? us.length - usN : 0);
 
   return (
     <article className={`mh2-row ${fresh ? "fresh" : ""} ${isNew ? "is-new" : ""} ${open ? "open" : ""}`}>
@@ -288,8 +293,9 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
 
         {open && hasSum && <p className="mh2-sum">{n.summary}</p>}
 
-        {(shown.length > 0 || n.theme) && (
+        {(shown.length > 0 || usN > 0 || n.theme) && (
           <div className="mh2-chips" aria-label="관련주">
+            {usFirst(n) && usChips}
             {shown.map((s) => (
               <button
                 key={s.code}
@@ -303,6 +309,7 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
                 <LivePct value={s.change} pending={s.pending} empty="—" news={s.newsCount} />
               </button>
             ))}
+            {!usFirst(n) && usChips}
             {more > 0 && (
               <button type="button" className="mh2-chip more" onClick={() => setOpen(true)}>
                 +{more}
@@ -321,7 +328,7 @@ function FeedRow({ n, now, isNew, watched, onWatch }) {
               </button>
             )}
             <span className="mh2-act-gap" />
-            <NewsShare text={text} stocks={stocks} className="mh2-act" size={15} />
+            <NewsShare text={text} stocks={stocks} us={n.usStocks} region={n.region} className="mh2-act" size={15} />
             {n.link && (
               <a className="mh2-act" href={n.link} target="_blank" rel="noopener noreferrer" aria-label="원문 기사 보기">
                 <ExternalLink size={15} /> 원문

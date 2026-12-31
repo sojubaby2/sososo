@@ -191,11 +191,14 @@ function toCardShape(item, liveQuotes, pendingCodes, newsCounts) {
     summary: (String(item.summary || "").match(/\uFFFD/g) || []).length >= 2 ? "" : decodeEntities(item.summary),
     link: item.link,
     // [2026-12-10] 미국 지표 결과 속보(item.econ)는 관련 종목이 없는 게 정상 → "시장 추정" 딱지·"근거 없음" 문구를 붙이지 않음
-    confidence: hasLegitimate || item.econ ? "confirmed" : "rumor",
-    reason: reason || (item.econ ? "" : "관련 근거 정보 없음"),
+    confidence: hasLegitimate || item.econ || item.region ? "confirmed" : "rumor",
+    reason: reason || (item.econ || item.region ? "" : "관련 근거 정보 없음"),
     badCatalyst: badMatch?.catalyst || null,
     reasons,
-    theme: themes[0] || item.econ || null,
+    theme: themes[0] || item.econ || (item.region ? item.usMatches?.[0]?.th : null) || null,
+    // [2026-12-30] 미국·해외 뉴스 구분과 미국 관련주(이름·티커만)
+    region: item.region || null,
+    usStocks: item.usMatches || [],
     // [2026-12-10] 미국 지표 결과 속보인지(테마 칸에 "미국 소비자물가"처럼 적히지만 실제 테마는 아니라 테마 링크는 달지 않음)
     econ: item.econ || null,
     themes,

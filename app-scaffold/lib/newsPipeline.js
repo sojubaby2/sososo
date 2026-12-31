@@ -144,7 +144,25 @@ async function universeFallback(redis) {
   return null;
 }
 
+// [2026-12-30] 새로 상장한 회사가 속보에 안 잡히던 문제 — 시세를 끈 12/7부터 이 목록은 그때 저장본에 멈춰 있었습니다.
+//   테마 자료(lib/themeData.json)에 있는 종목 중 목록에 없는 것을 보탭니다. 새 상장사는 테마 자료에만 넣으면 속보에도 잡힙니다.
+function withThemeStocks(u) {
+  if (!u) return u;
+  const have = new Set(u.companyList.split("\n").map((l) => l.split("|")[0]));
+  const extra = [];
+  for (const r of rawThemeData) {
+    if (have.has(r.code)) continue;
+    have.add(r.code);
+    extra.push(`${r.code}|${r.name}|${r.market || ""}`);
+  }
+  return extra.length ? { ...u, companyList: `${u.companyList}\n${extra.join("\n")}` } : u;
+}
+
 export async function getCachedUniverse(redis) {
+  return withThemeStocks(await loadUniverse(redis));
+}
+
+async function loadUniverse(redis) {
   try {
     const cached = await redis.get(UNIVERSE_CACHE_KEY);
     if (cached) {
@@ -1251,6 +1269,30 @@ export async function isDuplicateStory(redis, matches, publishedThisRun = [], ti
   return false;
 }
 
+// [2026-12-30] 같은 미국 종목이 붙은 최근 6시간 속보와 제목 핵심 단어가 겹치면 같은 이야기
+async function isDuplicateUsStory(redis, item) {
+  let raw;
+  try {
+    raw = await redis.lrange("feed", 0, STORY_DEDUP_CHECK_COUNT - 1);
+  } catch {
+    return false;
+  }
+  const mine = new Set((item.usMatches || []).map((x) => x.t));
+  const now = Date.now();
+  return raw.some((r) => {
+    let it;
+    try {
+      it = typeof r === "string" ? JSON.parse(r) : r;
+    } catch {
+      return false;
+    }
+    if (!it?.savedAt || now - new Date(it.savedAt).getTime() > STORY_DEDUP_WINDOW_MS) return false;
+    const theirs = it.usMatches || [];
+    if (mine.size ? !theirs.some((x) => mine.has(x.t)) : !it.region) return false;
+    return sameStoryTitles(item.title, it.title, item.usMatches?.[0]?.n || "");
+  });
+}
+
 // Dedup key for a Naver News article — by TITLE, not link (wire-service
 // reposts often get a brand-new URL each time even though the headline is
 // identical, which was defeating link-based dedup).
@@ -1277,7 +1319,10 @@ export function telegramMessageKey(channel, messageId) {
 // telegram-ingest). source/channel are optional extra tags, currently
 // unused by the frontend but kept on the record for future filtering/UI.
 export async function publishFeedItem(redis, item, publishedThisRun) {
-  const isDupStory = await isDuplicateStory(redis, item.matches, publishedThisRun, item.title);
+  const isDupStory =
+    (await isDuplicateStory(redis, item.matches, publishedThisRun, item.title)) ||
+    // [2026-12-30] 미국·해외 뉴스는 한국 종목이 없을 수 있어서 미국 종목으로도 같은 이야기인지 봄
+    (item.region ? await isDuplicateUsStory(redis, item) : false);
   if (isDupStory) {
     return { title: item.title, published: false, reason: "동일 종목 관련 최근 기사 이미 게재됨(중복 스토리)" };
   }
@@ -1296,6 +1341,9 @@ export async function publishFeedItem(redis, item, publishedThisRun) {
     // [2026-12-10 추가] 미국 지표 결과 속보 표시(관련 종목 없이 올라가는 글) — 값은 "미국 소비자물가" 같은 이름
     ...(item.econ ? { econ: item.econ } : {}),
     // [2026-12-17 추가] 외국어 기사를 한국어 제목으로 올렸을 때의 원래 제목(화면에는 안 쓰고 확인용으로만 남김)
+    // [2026-12-30 추가] 미국·해외 뉴스: 구분("미국"/"해외")과 미국 관련주 [{ t: 티커, n: 이름, th: 미국 테마 }]
+    ...(item.region ? { region: item.region } : {}),
+    ...(item.usMatches?.length ? { usMatches: item.usMatches } : {}),
     ...(item.titleOrig ? { titleOrig: String(item.titleOrig).slice(0, 200) } : {}),
   };
   await redis.lpush("feed", JSON.stringify(feedItem));
