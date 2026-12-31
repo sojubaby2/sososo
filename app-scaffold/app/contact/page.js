@@ -2,6 +2,8 @@ import Header from "../../components/Header";
 import { Mail } from "lucide-react";
 
 export const metadata = {
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/contact" },
   title: "문의 | 뉴스매매",
   description: "뉴스매매에 문의하는 방법입니다.",
 };

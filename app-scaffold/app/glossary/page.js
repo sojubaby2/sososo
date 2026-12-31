@@ -19,6 +19,8 @@
 import Header from "../../components/Header";
 
 export const metadata = {
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/glossary" },
   title: "주식 용어사전 — 관련주·테마주·숏스퀴즈 쉽게 풀이 | 뉴스매매",
   description:
     "관련주, 테마주, 숏스퀴즈, 52주 신고가, 사이드카처럼 뉴스와 차트에 자주 나오는 말을 초보자도 알아듣게 풀어 썼습니다.",

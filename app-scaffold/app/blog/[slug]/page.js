@@ -56,6 +56,7 @@ export function generateMetadata({ params }) {
   return {
     title: `${post.title} | 뉴스매매 칼럼`,
     description: post.excerpt,
+    alternates: { canonical: `/blog/${post.slug}` }, // [2026-12-31] 검색엔진용 대표 주소
     openGraph: {
       title: post.title,
       description: post.excerpt,
@@ -69,10 +70,41 @@ export default function BlogPostPage({ params }) {
   const post = blogPosts.find((p) => p.slug === params.slug);
   if (!post) notFound();
 
+  // [2026-12-31] 글 끝 "이어서 읽기" 4편 — 칼럼끼리 이어진 길이 없어서 방문자도 검색 로봇도 한 편만 보고 끝났음
+  const at0 = blogPosts.indexOf(post);
+  const nextPosts = [1, 2, 3, 4].map((k) => blogPosts[(at0 + k) % blogPosts.length]).filter((p) => p !== post);
+  // 검색엔진에 "이 페이지는 기사(칼럼)"라고 알려 주는 표(화면에는 안 보임)
+  const url = `https://newsmeme.co.kr/blog/${post.slug}`;
+  const org = { "@type": "Organization", name: "뉴스매매", url: "https://newsmeme.co.kr/" };
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: post.title,
+      description: post.excerpt,
+      datePublished: post.date,
+      inLanguage: "ko-KR",
+      mainEntityOfPage: url,
+      image: `${url}/opengraph-image`,
+      author: org,
+      publisher: org,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "뉴스매매", item: "https://newsmeme.co.kr/" },
+        { "@type": "ListItem", position: 2, name: "칼럼", item: "https://newsmeme.co.kr/blog" },
+        { "@type": "ListItem", position: 3, name: post.title, item: url },
+      ],
+    },
+  ];
+
   return (
     <div>
       <Header />
       <main className="legal-page blog-post">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
         <Link href="/blog" className="blog-back-link">
           ← 칼럼 목록으로
         </Link>
@@ -97,6 +129,17 @@ export default function BlogPostPage({ params }) {
             </Fragment>
           ));
         })()}
+
+        <h2>이어서 읽기</h2>
+        <ul>
+          {nextPosts.map((p) => (
+            <li key={p.slug}>
+              <Link href={`/blog/${p.slug}`} prefetch={false}>
+                {p.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
 
         {/* [2026-10-27] 광고 — 글 끝 / [2026-10-28] "추천 글" 모양(멀티플렉스) — 번호가 없으면 일반 광고로 */}
         <AdSlot kind="multiplex" />

@@ -21,6 +21,8 @@ import { redirect } from "next/navigation";
 export const revalidate = 300; // 5분 — /api/patterns의 캐시 시간과 동일하게 맞춤
 
 export const metadata = {
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/patterns" },
   title: "패턴검색 — 차트 패턴으로 종목 찾기 | 뉴스매매",
   description:
     "국내 상장 종목의 최근 시세 흐름을 쌍바닥·전고점 돌파·52주 신고가 등 차트 패턴과 대조해, 비슷한 모양이 나타난 종목을 모아 보여줍니다.",

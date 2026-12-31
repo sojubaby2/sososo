@@ -15,6 +15,8 @@ import Header from "../../components/Header";
 import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-22] 시세를 끈 동안에는 없는 기능(패턴검색·등락률) 설명을 감춤
 
 export const metadata = {
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/faq" },
   title: "자주 묻는 질문 — 관련주는 어떤 기준으로 붙나요 | 뉴스매매",
   description:
     SHOW_PRICES

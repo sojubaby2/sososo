@@ -10,7 +10,9 @@ import BlogThumbnail from "../../components/BlogThumbnail";
 import { blogPosts } from "../../lib/allBlogPosts";
 
 export const metadata = {
-  title: "칼럼 | 뉴스매매",
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/blog" },
+  title: "경제 역사·주식 이야기 칼럼 | 뉴스매매",
   description: "빅맥지수부터 튤립 버블까지 — 알아두면 재밌는 경제역사 이야기.",
 };
 

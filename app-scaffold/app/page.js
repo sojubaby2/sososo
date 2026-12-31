@@ -61,6 +61,8 @@ function ogImageUrl() {
 export async function generateMetadata() {
   const img = ogImageUrl();
   return {
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/" },
   openGraph: {
     title: "실시간 주식 뉴스·속보, 관련주까지 한 번에 — 뉴스매매", // [2026-11-21] "주식 속보"를 넣음 · [2026-11-30] "주식 뉴스"도
     // [2026-11-19] "회원가입 없이 완전 무료"를 맨 앞에 — 검색 결과·카톡 공유 미리보기에 보이게

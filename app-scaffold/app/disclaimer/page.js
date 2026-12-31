@@ -17,6 +17,8 @@
 import Header from "../../components/Header";
 
 export const metadata = {
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/disclaimer" },
   title: "면책조항 — 투자 판단의 책임은 투자자에게 있습니다 | 뉴스매매",
   description:
     "뉴스매매가 제공하는 정보의 성격과 한계, 데이터 출처와 오류 가능성, 투자 책임의 소재를 정리했습니다.",

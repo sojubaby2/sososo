@@ -105,7 +105,7 @@ export function findUsStocks(text, max = 5) {
   for (const m of s.matchAll(/\((?:NASDAQ|NYSE|나스닥|뉴욕)\s*[:：]?\s*([A-Z]{1,5})\)/gi)) add(m[1].toUpperCase(), m.index);
   const letters = s.match(/[A-Za-z]/g) || [];
   const upper = letters.length > 12 && letters.filter((c) => c < "a").length / letters.length > 0.8;
-  for (const { t, re } of isHangul(s) ? KO_PATTERNS : upper ? EN_UPPER : EN_PATTERNS) {
+  for (const { t, re } of isHangul(s) ? [...KO_PATTERNS, ...EN_PATTERNS] : upper ? EN_UPPER : EN_PATTERNS) {
     const m = re.exec(s);
     if (m) add(t, m.index);
   }
@@ -114,21 +114,25 @@ export function findUsStocks(text, max = 5) {
 
 const US_HEAD = /^(?:美|미국|미\s|뉴욕증시|뉴욕\s?연은|나스닥|다우|S&P|연준|Fed\b|FED\b|FOMC|트럼프|백악관|월가|월스트리트)/i;
 const OV_HEAD = /^(?:中|日|英|獨|佛|印|臺|대만|중국|일본|유럽|EU|ECB|영국|독일|프랑스|러시아|우크라이나|이란|이스라엘|사우디|인도|베트남|호주|캐나다|OPEC|화웨이|BYD|CATL|도요타|소프트뱅크|폭스콘)/;
-export const US_MACRO = /\b(?:Fed|FOMC|Federal Reserve|CPI|PCE|payrolls?|jobless claims|inflation|tariffs?|export controls?|chip curbs?|government shutdown|OPEC|crude oil|oil prices|Treasury yields?|rate (?:cut|hike)s?)\b/i;
+export const US_MACRO = /\b(?:Fed|FOMC|Federal Reserve|CPI|PCE|payrolls?|jobless claims|inflation|tariffs?|export controls?|chip curbs?|government shutdown|OPEC|crude oil|oil prices|Treasury yields?|rate (?:cut|hike)s?|chip (?:bill|ban|export)s?|AI chips|chip-export|chipmaking gear|trade truce|rare earths?)\b/i;
 
 // "[미국]"·"[해외]"·"" — krNames: 이 속보에 붙은 한국 종목 이름들. 제목에 한국 회사가 나오면 국내 뉴스로 봅니다.
 export function regionOf(title, { krNames = [] } = {}) {
   const t = String(title || "").replace(/^\s*(\[[^\]]{1,12}\]\s*)+/, "").replace(/^["'“‘「\s]+/, "").trim();
   if (!t) return "";
-  if (krNames.some((n) => n && n.length >= 2 && t.includes(n))) return "";
+  // [2026-12-31] ① 미국·해외 회사가 주어면(예: "엔비디아, 삼성전자 HBM 승인") 국내 종목이 같이 나와도 해외 뉴스
+  const first = findUsStocks(t, 1)[0];
+  if (first) {
+    const names = [US.get(first.t).n, ...(KO_ALIAS[first.t] || []), ...(EN[first.t] || "").split("|").filter(Boolean)];
+    if (names.some((n) => t.startsWith(n))) return NOT_US.has(first.t) ? "해외" : "미국";
+  }
+  // ② "美 수출통제법 발효…삼성전자 불확실성"처럼 국내 종목이 "…" 뒤(영향)에 나오면 해외 뉴스,
+  //    "미국 FDA, 셀트리온 신약 승인"처럼 앞부분에 나오면 국내 종목이 주인공이라 표시하지 않음
+  const main = t.split(/…|\.{3}/)[0];
+  if (krNames.some((n) => n && n.length >= 2 && main.includes(n))) return "";
   if (US_HEAD.test(t)) return "미국";
   if (OV_HEAD.test(t)) return "해외";
-  const first = findUsStocks(t, 1)[0];
-  // 제목이 그 회사 이름으로 시작할 때만(예: "엔비디아, …"). 뒤에 스쳐 나온 경우는 국내 뉴스로 둠
-  if (!first) return "";
-  const names = [US.get(first.t).n, ...(KO_ALIAS[first.t] || [])];
-  if (!names.some((n) => t.startsWith(n))) return "";
-  return NOT_US.has(first.t) ? "해외" : "미국";
+  return "";
 }
 export const regionOfTicker = (t) => (NOT_US.has(t) ? "해외" : "미국");
 

@@ -1,6 +1,8 @@
 import Header from "../../components/Header";
 
 export const metadata = {
+  // [2026-12-31] 검색엔진용 대표 주소 — www 주소 등으로 열려도 이 주소 하나로 합쳐서 보게 함
+  alternates: { canonical: "/terms" },
   title: "이용약관 | 뉴스매매",
   description: "뉴스매매 서비스 이용약관입니다.",
 };
