@@ -22,10 +22,7 @@ const nextConfig = {
   //   검색엔진이 빈 페이지로 볼 수 있었습니다. 시세를 다시 켜면(lib/priceMode.js) 이 묶음을 지우세요.
   async redirects() {
     return [
-      // [2026-12-31] www.newsmeme.co.kr 로 들어오면 newsmeme.co.kr 로 — 같은 페이지가 두 주소로 열려 구글에 따로따로 등록되고 있었음.
-      //   /api 는 뺍니다(자동 수집 프로그램이 부르는 주소라 건드리지 않음).
-      { source: "/", has: [{ type: "host", value: "www.newsmeme.co.kr" }], destination: "https://newsmeme.co.kr/", permanent: true },
-      { source: "/:path((?!api/|_next/).+)", has: [{ type: "host", value: "www.newsmeme.co.kr" }], destination: "https://newsmeme.co.kr/:path", permanent: true },
+      // www 주소 → 기본 주소로 넘기는 일은 lib/wwwRedirect.js (여기서 하면 Cloudflare에서 500 오류가 남) [2027-01-01]
       { source: "/market", destination: "/briefing", permanent: false },
       { source: "/market/:date(\\d{4}-\\d{2}-\\d{2})", destination: "/briefing", permanent: false },
     ];

@@ -24,6 +24,10 @@ import { recordRun, RUN_OFFICIAL } from "./runStatus";
 import { decodeEntities } from "./decodeEntities";
 
 const UA = "NewsMeme sojubaby2@naver.com"; // SEC가 안내한 양식: "회사이름 연락메일"
+// [2027-01-01] 실제 서버에서 시험한 결과: 연준·SEC 보도자료는 정상, 상장사 공시(403)와 FDA(404)는 그쪽에서 우리 서버 접속을 막음.
+//   막은 곳을 돌아서 들어가지 않기로 하고 꺼 둠. 나중에 허용되면 true 로만 바꾸면 됩니다.
+const USE_8K = false;
+const USE_FDA = false;
 const OFFICIAL_AI_PER_DAY = 50;
 const PER_RUN = 4;
 const READS_PER_RUN = 12; // 한 번 돌 때 원문을 여는 횟수
@@ -150,8 +154,8 @@ export async function runUsOfficial(redis, { now = Date.now(), force = false } =
   const [fed, sec, fda, k8] = await Promise.all([
     load("연준", async () => pressItems(await get(FED), "fed")),
     load("SEC 보도자료", async () => pressItems(await get(SEC_PRESS), "sec")),
-    load("FDA", async () => pressItems(await get(FDA), "fda")),
-    load("상장사 공시(8-K)", async () => parse8k(await get(SEC_8K, 20000), cikMap)),
+    USE_FDA ? load("FDA", async () => pressItems(await get(FDA), "fda")) : [],
+    USE_8K ? load("상장사 공시(8-K)", async () => parse8k(await get(SEC_8K, 20000), cikMap)) : [],
   ]);
 
   const fresh = (i) => i.link && Number.isFinite(i.at) && now - i.at < FRESH_MS && i.at - now < 3600e3;

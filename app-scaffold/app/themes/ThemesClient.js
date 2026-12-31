@@ -219,6 +219,12 @@ export default function ThemesClient() {
   const [group, setGroup] = useState("전체"); // [2026-11-17] 분야 단추 — "전체" 또는 분야 이름
   // [2026-11-18] "kr" 한국 테마(기본) | "us" 미국 테마. 주소에 ?m=us 가 있으면 미국으로 시작.
   const [market, setMarket] = useState("kr");
+  // [2027-01-01] 재성님: "그냥 종목코드 대신 설명을 넣는건 어때?" → 표의 코드 칸을 "관련주인 이유"로. 코드는 종목 이름 밑에 작게 남김("종목코드 자체를 없애지는 마").
+  //   설명 글(lib/themeNotes.json)은 커서 화면이 뜬 뒤 따로 내려받습니다(고정 파일이라 비용 없음).
+  const [notes, setNotes] = useState(null);
+  useEffect(() => {
+    import("../../lib/themeNotes.json").then((m) => setNotes(m.default || m)).catch(() => setNotes({}));
+  }, []);
   const [usData, setUsData] = useState(null); // 한국 테마 아래 "미국에서는" 한 줄에 쓰는 자료
   useEffect(() => {
     // [2026-12-30] 시세를 끈 동안에도 미국 "테마 — 종목" 정리는 보여 줍니다(/api/us-themes 가 시세 없이 목록만 줌)
@@ -397,11 +403,11 @@ export default function ThemesClient() {
         {/* [2026-11-18] 이 테마와 이어지는 미국 종목 한 줄 — 밤사이 미국에서 어땠는지 바로 보이게. 없으면 아무것도 안 그림 */}
         <UsPeers data={usData} theme={group.theme} onOpen={(ut) => pickMarket("us", { ut })} />
 
-        <table className="stock-table">
+        <table className="stock-table theme-reason">
           <thead>
             <tr>
               <th>종목명</th>
-              <th>코드</th>
+              <th>관련주인 이유</th>
               <th>시장</th>
               {SHOW_PRICES && <th>{rangeLabel} 등락률</th>}
             </tr>
@@ -426,8 +432,9 @@ export default function ThemesClient() {
                 <td style={{ fontWeight: 500 }}>
                   {s.name}
                   {SHOW_PRICES && <>{"\u2060"}<CandlestickChart size={13} className="stock-row-chart" aria-hidden="true" /></>}
+                  <span className="mono ust-tk">{s.code}</span>
                 </td>
-                <td className="mono" style={{ color: "var(--ink-muted)" }}>{s.code}</td>
+                <td>{notes?.[group.theme]?.r?.[s.code] || (notes ? "—" : "")}</td>
                 <td><span className="market-tag">{s.market}</span></td>
                 {SHOW_PRICES && <td><ChangeTag value={stockChangeMap[s.code]} /></td>}
               </tr>

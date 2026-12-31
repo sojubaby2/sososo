@@ -12,6 +12,7 @@
 
 // @ts-ignore — 빌드할 때 만들어지는 파일
 import { default as handler } from "./.open-next/worker.js";
+import { wwwRedirect } from "./lib/wwwRedirect.js";
 
 // [2026-10-29 추가] 예약 실행이 두 가지가 됐습니다(wrangler.jsonc의 crons). 어느 시각에 깨어났는지(event.cron)로 나눕니다.
 //   "40 22 * * SUN-FRI" → 장전 브리핑(한국 시간 월~토 07:40, lib/premarket.js)
@@ -49,7 +50,8 @@ async function retryMarketClose(env, ctx) {
 }
 
 export default {
-  fetch: handler.fetch,
+  // [2027-01-01] www 주소로 들어오면 기본 주소로 넘기고, 나머지는 예전 그대로
+  fetch: (request, env, ctx) => wwwRedirect(request) || handler.fetch(request, env, ctx),
   async scheduled(event, env, ctx) {
     // [2026-12-31 추가] 미국 공식 발표(연준·SEC·FDA) — 10분마다(lib/usOfficial.js)
     if (String(event.cron || "").startsWith("*/10 ")) {

@@ -5096,3 +5096,11 @@ a.us-chip { text-decoration: none; }
   .theme-why th, .theme-why td { padding: 11px 12px; }
   .theme-why td:first-child { width: 40%; }
 }
+
+/* [2027-01-01] 테마 표: 종목코드 칸 자리에 "관련주인 이유" */
+.theme-reason td { line-height: 1.5; word-break: keep-all; }
+.theme-reason td:first-child { width: 32%; }
+.theme-reason td:nth-child(2) { color: var(--ink-muted); }
+.theme-reason th:nth-child(3), .theme-reason td:nth-child(3) { white-space: nowrap; }
+.ust-tk { display: block; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+.ust-desc a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }

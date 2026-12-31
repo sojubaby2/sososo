@@ -29,6 +29,7 @@ const usd = (v) => (typeof v === "number" ? `$${v.toLocaleString("en-US", { mini
 
 export default function UsThemesPanel({ query, onPickKorean }) {
   const [data, setData] = useState(null);
+  const [notes, setNotes] = useState(null); // [2027-01-01] 티커 칸 → "관련주인 이유"(lib/usThemeNotes.json)
   const [failed, setFailed] = useState(false);
   const [group, setGroup] = useState("전체");
   const [selected, setSelected] = useState("");
@@ -36,6 +37,7 @@ export default function UsThemesPanel({ query, onPickKorean }) {
 
   useEffect(() => {
     let alive = true;
+    import("../../lib/usThemeNotes.json").then((m) => alive && setNotes(m.default || m)).catch(() => alive && setNotes({}));
     loadUsThemes().then((d) => {
       if (!alive) return;
       if (!d) return setFailed(true);
@@ -79,7 +81,7 @@ export default function UsThemesPanel({ query, onPickKorean }) {
           <ThemeShare data={{ title: t.etf ? t.theme : `${t.theme} 미국 관련주`, us: [{ theme: t.theme, stocks: t.stocks }], krThemes: t.kr }} />
         </div>
         <p className="ust-desc">
-          {t.desc} · <a href={usThemePath(t.theme)}>{t.etf ? "상품" : "종목"}별 설명 보기</a>
+          {t.desc} · <a href={usThemePath(t.theme)}>이 테마 페이지 보기</a>
         </p>
         {t.kr.length > 0 && (
           <p className="ust-kr in-detail">
@@ -91,11 +93,11 @@ export default function UsThemesPanel({ query, onPickKorean }) {
             ))}
           </p>
         )}
-        <table className="stock-table">
+        <table className="stock-table theme-reason">
           <thead>
             <tr>
               <th>종목명</th>
-              <th>티커</th>
+              <th>{t.etf ? "어떤 상품인가" : "관련주인 이유"}</th>
               {SHOW_PRICES && <th>종가</th>}
               {SHOW_PRICES && <th>등락률</th>}
             </tr>
@@ -103,8 +105,11 @@ export default function UsThemesPanel({ query, onPickKorean }) {
           <tbody>
             {t.stocks.map((s) => (
               <tr key={s.t}>
-                <td style={{ fontWeight: 500 }}>{s.n}</td>
-                <td className="mono" style={{ color: "var(--ink-muted)" }}>{s.t}</td>
+                <td style={{ fontWeight: 500 }}>
+                  {s.n}
+                  <span className="mono ust-tk">{s.t}</span>
+                </td>
+                <td>{notes?.[t.theme]?.r?.[s.t] || (notes ? "—" : "")}</td>
                 {SHOW_PRICES && <td className="mono">{t.etf && s.p === null ? "—" : usd(s.p)}</td>}
                 {SHOW_PRICES && <td><Pct v={s.c} /></td>}
               </tr>

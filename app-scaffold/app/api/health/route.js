@@ -148,7 +148,7 @@ export async function GET(request) {
     report.checks.push({ key: "telegram", label: "텔레그램 수집", level: "red", error: String(err?.message || err) });
   }
 
-  // ── [2026-12-31] 미국 공식 발표(연준·SEC·FDA) — lib/usOfficial.js, 10분마다 ──
+  // ── [2026-12-31] 미국 공식 발표(연준·SEC) — lib/usOfficial.js, 10분마다 ──
   try {
     const run = await readRun(redis, RUN_OFFICIAL);
     const failed = Object.entries(run?.sources || {}).filter(([, v]) => String(v).startsWith("실패"));
