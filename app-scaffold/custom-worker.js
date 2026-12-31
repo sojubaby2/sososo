@@ -51,6 +51,16 @@ async function retryMarketClose(env, ctx) {
 export default {
   fetch: handler.fetch,
   async scheduled(event, env, ctx) {
+    // [2026-12-31 추가] 미국 공식 발표(연준·SEC·FDA) — 10분마다(lib/usOfficial.js)
+    if (String(event.cron || "").startsWith("*/10 ")) {
+      ctx.waitUntil(
+        handler
+          .fetch(new Request(`https://newsmeme.co.kr/api/us-official?secret=${encodeURIComponent(env.CRON_SECRET || "")}`), env, ctx)
+          .then((r) => r.text())
+          .catch(() => null)
+      );
+      return;
+    }
     if (isPatternsCron(event.cron)) {
       ctx.waitUntil(fetch(PATTERNS_REFRESH_URL).then((r) => r.text()).catch(() => null));
       // [2026-11-03 추가] 같은 시각에 역사적 신고가 바탕표·후보도 갱신(lib/athBreakout.js)

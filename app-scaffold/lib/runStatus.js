@@ -28,6 +28,7 @@ const TTL_SECONDS = 60 * 60 * 24 * 14;
 export const RUN_POLL = "poll";
 export const RUN_TELEGRAM = "telegram";
 export const RUN_DAILY_OUTLOOK = "daily-outlook";
+export const RUN_OFFICIAL = "us-official"; // [2026-12-31] 연준·SEC·FDA 공식 발표(lib/usOfficial.js)
 
 // [2026-09-22] 마감시황(RUN_DAILY_REVIEW)은 기능 자체를 없애면서 같이 뺐습니다.
 export const ALL_RUN_NAMES = [RUN_POLL, RUN_TELEGRAM, RUN_DAILY_OUTLOOK];

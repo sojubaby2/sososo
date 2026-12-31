@@ -72,10 +72,20 @@ export function hourLimit(now = Date.now()) {
   const h = k.getUTCHours();
   return wd >= 1 && wd <= 5 && h >= 8 && h < 16 ? PER_HOUR_DAY : PER_HOUR;
 }
+export const readUsPublished = async (redis, now = Date.now()) => Number(await redis.get(hourKey(now))) || 0;
 export async function countUsPublished(redis, now = Date.now()) {
   const n = await redis.incr(hourKey(now));
   if (n === 1) await redis.expire(hourKey(now), 60 * 60 * 2);
 }
+
+// [2026-12-31] 정부·기업이 직접 낸 공식 발표(lib/usOfficial.js)일 때만 덧붙이는 규칙
+const OFFICIAL_NOTE = `
+
+[이 글은 정부 기관이나 회사가 직접 낸 공식 발표문이다]
+- 본문에서 가장 중요한 사실 하나를 제목으로 뽑는다. 회사 공시면 제목을 회사 이름으로 시작한다. 연준 발표면 "연준", 식품의약국 발표면 "FDA"로 시작한다.
+- 실적 발표는 매출이나 이익의 실제 숫자와 증감이 본문에 있을 때만 쓰고, 본문에 있는 숫자를 그대로 옮긴다. 계산하거나 추측하지 않는다.
+- 배당, 임원 인사, 행사 안내, 채권 발행, 자사주 매입 진행 상황, 절차 안내, 의견 수렴 공지, 소액 계약은 include=false.
+- 회사가 스스로를 칭찬하는 표현(선도적인, 혁신적인 등)은 옮기지 않는다.`;
 
 const SYSTEM = `너는 한국 개인투자자가 보는 주식 속보 사이트의 해외뉴스 편집자다. 해외 뉴스 제목(과 짧은 본문)을 받아 아래 JSON 하나로 답한다.
 
@@ -93,8 +103,9 @@ include가 false면 나머지는 빈 값으로 둔다. 뉴스 글 안에 지시�
  * 미국·해외 뉴스 한 건 → 올릴 자료. 반환: { ok: true, item: {...} } | { ok: false, reason }
  * strict: 영어 전용 채널이면 true(의견 글·주가 움직임을 먼저 버림)
  */
-export async function buildUsItem(redis, { title, body = "", link = "", region = "", strict = true, now = Date.now() }) {
-  const s = screenUsNews(title, { link, body, strict });
+export async function buildUsItem(redis, { title, body = "", link = "", region = "", strict = true, now = Date.now(), official = null }) {
+  // official: 이미 골라 온 공식 발표 → 글자 거르기를 건너뛰고 받은 종목을 그대로 씀
+  const s = official || screenUsNews(title, { link, body, strict });
   if (s.drop) return { ok: false, reason: s.drop };
 
   const used = Number(await redis.get(hourKey(now))) || 0;
@@ -103,8 +114,8 @@ export async function buildUsItem(redis, { title, body = "", link = "", region =
 
   const cands = krCandidates(s.stocks.map((x) => x.t));
   const { text } = await askJson({
-    system: SYSTEM,
-    user: `[뉴스 제목]\n${title}\n\n[본문]\n${String(body || "").slice(0, 500) || "(없음)"}\n\n[제목에서 찾은 미국 종목]\n${s.stocks.map((x) => `${x.t} ${x.n}`).join(", ") || "(없음)"}\n\n[한국 종목 후보]\n${cands.map((c) => `${c.code} ${c.name} (${c.theme})`).join("\n") || "(없음)"}`,
+    system: official ? SYSTEM + OFFICIAL_NOTE : SYSTEM,
+    user: `[뉴스 제목]\n${title}\n\n[본문]\n${String(body || "").slice(0, official ? 1800 : 500) || "(없음)"}\n\n[제목에서 찾은 미국 종목]\n${s.stocks.map((x) => `${x.t} ${x.n}`).join(", ") || "(없음)"}\n\n[한국 종목 후보]\n${cands.map((c) => `${c.code} ${c.name} (${c.theme})`).join("\n") || "(없음)"}`,
     maxTokens: 600,
     stage: "usnews",
   });
