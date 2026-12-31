@@ -5104,3 +5104,12 @@ a.us-chip { text-decoration: none; }
 .theme-reason th:nth-child(3), .theme-reason td:nth-child(3) { white-space: nowrap; }
 .ust-tk { display: block; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
 .ust-desc a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+
+/* [2027-01-01] 테마 화면 한국 | 미국 큰 버튼 */
+.market-big { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 520px; margin: 0 0 16px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); }
+.market-big button { min-height: 52px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-muted); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: background-color 0.12s ease; }
+.market-big button span { margin-left: 7px; font-size: 13px; font-weight: 500; opacity: 0.8; }
+.market-big button:hover { background: var(--row-hover); color: var(--ink); }
+.market-big button.active { background: var(--ink); color: var(--surface); }
+.market-big button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+@media (max-width: 760px) { .market-big { max-width: none; } .market-big button { font-size: 17px; } }

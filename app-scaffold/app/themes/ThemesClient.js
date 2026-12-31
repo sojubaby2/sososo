@@ -491,19 +491,19 @@ export default function ThemesClient() {
         <p style={{ fontSize: 13.5, color: "var(--ink-muted)", margin: "0 0 18px", lineHeight: 1.6 }}>
           한국 테마 {THEMES.length}개와 미국 테마의 관련주를 한곳에 모았습니다. 테마나 종목 이름으로 찾아보세요.
         </p>
+        {/* [2026-11-18] 한국 | 미국 — 같은 화면에서 바꿔 보기
+            [2027-01-01] 재성님: "한국 미국 버튼이 눈에 너무 안띄어" → 검색칸 위로 올리고 크게 두 칸으로 */}
+        <div className="market-big" role="tablist" aria-label="시장 선택">
+          {[["kr", "한국", THEMES.length], ["us", "미국", usData?.themes?.length]].map(([m, name, n]) => (
+            <button key={m} type="button" role="tab" aria-selected={market === m} className={market === m ? "active" : ""} onClick={() => pickMarket(m)}>
+              {name} 테마{n ? <span>{n}개</span> : null}
+            </button>
+          ))}
+        </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
           <div className="search-box" style={{ marginBottom: 0 }}>
             <Search size={16} />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={market === "us" ? "미국 테마·종목 검색 (예: 원전, 엔비디아, NVDA)" : "테마·종목 이름 검색"} />
-          </div>
-          {/* [2026-11-18] 한국 | 미국 — 같은 화면에서 바꿔 보기 */}
-          <div className="range-toggle market-toggle" role="tablist" aria-label="시장 선택">
-            <button type="button" role="tab" aria-selected={market === "kr"} className={`range-toggle-btn ${market === "kr" ? "active" : ""}`} onClick={() => pickMarket("kr")}>
-              한국
-            </button>
-            <button type="button" role="tab" aria-selected={market === "us"} className={`range-toggle-btn ${market === "us" ? "active" : ""}`} onClick={() => pickMarket("us")}>
-              미국
-            </button>
           </div>
           <div className="range-toggle" style={market === "us" || !SHOW_PRICES ? { display: "none" } : undefined}>
             <button
