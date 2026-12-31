@@ -16,36 +16,34 @@
 // 언제: 10분마다(custom-worker.js). 미국 동부 평일 06~22시에만 실제로 일하고 나머지는 바로 끝냅니다.
 
 import raw from "./usThemeData.json";
+import cikMap from "./usCik.json";
 import { buildUsItem, countUsPublished, hourLimit, readUsPublished } from "./usFeed";
 import { findUsStocks, usStock, withRegion } from "./usMatch";
 import { publishFeedItem } from "./newsPipeline";
 import { recordRun, RUN_OFFICIAL } from "./runStatus";
 import { decodeEntities } from "./decodeEntities";
 
-const UA = "NewsMeme (newsmeme.co.kr) sojubaby2@naver.com";
+const UA = "NewsMeme sojubaby2@naver.com"; // SEC가 안내한 양식: "회사이름 연락메일"
 const OFFICIAL_AI_PER_DAY = 50;
 const PER_RUN = 4;
 const READS_PER_RUN = 12; // 한 번 돌 때 원문을 여는 횟수
 const PER_HOUR = 3;
 const FRESH_MS = 6 * 3600e3; // 처음 켰을 때 묵은 발표가 한꺼번에 올라오지 않게
 const SEEN_TTL = 60 * 60 * 24 * 4;
-const CIK_KEY = "usofficial:cik:v1";
-const CIK_TTL = 60 * 60 * 24 * 7;
 
 const FED = "https://www.federalreserve.gov/feeds/press_all.xml";
 const SEC_PRESS = "https://www.sec.gov/news/pressreleases.rss";
 const SEC_8K = "https://www.sec.gov/Archives/edgar/xbrlrss.all.xml";
 const FDA = "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml";
-const TICKERS = "https://www.sec.gov/files/company_tickers.json";
 
 // 여러 테마에 나오는 종목일수록 먼저(대형주·관심 종목이 앞에 오게)
 const WEIGHT = new Map();
 for (const t of raw) if (!t.etf) for (const [sym] of t.stocks) WEIGHT.set(sym, (WEIGHT.get(sym) || 0) + 1);
 
-async function get(url, type = "text", ms = 12000) {
+async function get(url, ms = 12000) {
   const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "*/*" }, cache: "no-store", signal: AbortSignal.timeout(ms) });
-  if (!res.ok) throw new Error(`${new URL(url).hostname} ${res.status}`);
-  return type === "json" ? res.json() : res.text();
+  if (!res.ok) throw new Error(`${new URL(url).pathname.split("/").pop()} ${res.status}`);
+  return res.text();
 }
 const tag = (x, name) => {
   const m = x.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`));
@@ -103,25 +101,9 @@ export function parse8k(xml, cikMap) {
   return out.sort((a, b) => (WEIGHT.get(b.sym) || 0) - (WEIGHT.get(a.sym) || 0) || a.at - b.at);
 }
 
-// 회사 번호(CIK) → 우리 자료의 티커. SEC 공식 표를 일주일에 한 번만 받아 저장해 둡니다.
-export function cikMapFrom(table) {
-  const map = {};
-  for (const r of Object.values(table || {})) {
-    const u = usStock(String(r.ticker || ""));
-    const k = String(Number(r.cik_str));
-    if (u && WEIGHT.has(u.t) && !map[k]) map[k] = u.t;
-  }
-  return map;
-}
-async function getCikMap(redis) {
-  const saved = await redis.get(CIK_KEY);
-  const m = typeof saved === "string" ? JSON.parse(saved) : saved;
-  if (m && Object.keys(m).length > 100) return m;
-  const made = cikMapFrom(await get(TICKERS, "json", 20000));
-  if (Object.keys(made).length < 100) throw new Error("회사 번호표가 비어 있음");
-  await redis.set(CIK_KEY, JSON.stringify(made), { ex: CIK_TTL });
-  return made;
-}
+// 회사 번호(CIK) → 우리 자료의 티커: lib/usCik.json
+//   [2027-01-01] 원래 SEC에서 받아 저장했는데, 접속을 줄이려고 파일로 넣어 둠(SEC 공식 표 company_tickers.json 기준).
+//   미국 테마에 종목을 새로 넣으면 이 파일에도 번호를 넣어야 그 회사 공시가 잡힙니다.
 
 // 본문 읽기: AI에 넘길 앞부분만
 function bodyOf(kind, html) {
@@ -169,7 +151,7 @@ export async function runUsOfficial(redis, { now = Date.now(), force = false } =
     load("연준", async () => pressItems(await get(FED), "fed")),
     load("SEC 보도자료", async () => pressItems(await get(SEC_PRESS), "sec")),
     load("FDA", async () => pressItems(await get(FDA), "fda")),
-    load("상장사 공시(8-K)", async () => parse8k(await get(SEC_8K, "text", 20000), await getCikMap(redis))),
+    load("상장사 공시(8-K)", async () => parse8k(await get(SEC_8K, 20000), cikMap)),
   ]);
 
   const fresh = (i) => i.link && Number.isFinite(i.at) && now - i.at < FRESH_MS && i.at - now < 3600e3;
