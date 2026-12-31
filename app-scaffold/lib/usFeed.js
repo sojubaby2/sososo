@@ -14,8 +14,13 @@ import { askJson } from "./claude";
 import { findUsStocks, krCandidates, usStock, regionOfTicker, US_MACRO } from "./usMatch";
 
 // 채널을 더 넣으려면: 여기에 소문자로 한 줄 + 오라클 서버 listener.py 의 채널 목록에도 한 줄
+// [2026-12-31] 수집기가 채널 이름 대신 숫자 번호로 보내기도 합니다(@StockNewsUS = -1001460140122). 이름만 보다가 미국 채널로 못 알아봐서 번호도 넣음
+const US_CHANNEL_IDS = { "-1001460140122": "stocknewsus" };
 export const US_CHANNELS = new Set(["stocknewsus", "walterbloomberg"]);
-export const channelName = (c) => String(c || "").replace(/^@/, "").toLowerCase();
+export const channelName = (c) => {
+  const v = String(c || "").replace(/^@/, "").toLowerCase();
+  return US_CHANNEL_IDS[v] || v;
+};
 export const isUsChannel = (c) => US_CHANNELS.has(channelName(c));
 
 const AI_PER_DAY = 120;

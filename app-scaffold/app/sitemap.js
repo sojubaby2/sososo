@@ -25,6 +25,7 @@ import { allStockCodes } from "../lib/stockDirectory";
 import { getMarketDates } from "../lib/marketDay";
 import { SHOW_PRICES } from "../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { briefs } from "../lib/briefs"; // [2026-12-09] 직접 쓴 브리핑
+import { allUsThemeSlugs } from "../lib/usThemePages"; // [2026-12-31] 미국 테마 전용 페이지
 import { allThemeSlugs } from "../lib/themeSlug"; // [2026-12-04] 테마별 전용 페이지
 
 const SITE_URL = "https://newsmeme.co.kr";
@@ -133,10 +134,18 @@ export default async function sitemap() {
     priority: 0.8,
   }));
 
+  // [2026-12-31 추가] 미국 테마 전용 페이지(/themes/us/…)와 그 목차
+  const usThemePages = ["", ...allUsThemeSlugs().map((s) => `/${s}`)].map((s) => ({
+    url: encodeURI(`${SITE_URL}/themes/us${s}`),
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.7,
+  }));
+
   // [2026-12-09 추가] 직접 쓴 브리핑(lib/briefs.js) — 시세를 끈 동안에만
   const briefPages = SHOW_PRICES
     ? []
     : briefs.map((b) => ({ url: `${SITE_URL}/briefing/${b.slug}`, lastModified: new Date(`${b.date}T07:00:00Z`), changeFrequency: "yearly", priority: 0.7 }));
 
-  return [...staticPages, ...columnPages, ...themePages, ...marketPages, ...briefPages, ...stockPages];
+  return [...staticPages, ...columnPages, ...themePages, ...usThemePages, ...marketPages, ...briefPages, ...stockPages];
 }

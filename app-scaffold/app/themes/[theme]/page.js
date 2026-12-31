@@ -37,6 +37,8 @@ import { memo } from "../../../lib/memoCache";
 import { SHOW_PRICES } from "../../../lib/priceMode"; // [2026-12-07] 시세 끄기
 import { extractThemes } from "../../../lib/todayBrief";
 import { usPeersOf } from "../../../lib/usPeers"; // [2026-12-30] 이어지는 미국 종목
+import { themeNote } from "../../../lib/themeNotes"; // [2026-12-31] 테마 설명 + 종목마다 "왜 관련주인가"
+import { usThemePath } from "../../../lib/slugify";
 import { ThemeShare } from "../../../components/BriefShare"; // [2026-12-30] "사진 공유" 단추
 
 // 화면을 요청 때마다 만듭니다(계산이 가벼움 — 파일에 있는 목록 + 메모리에 보관한 숫자).
@@ -158,9 +160,9 @@ export async function generateMetadata({ params }) {
   const n = members.length;
   const title = SHOW_PRICES
     ? `${kw} 관련주·테마주 ${n}종목 정리 — 대장주·등락률·속보 | 뉴스매매`
-    : `${kw} 관련주·테마주 ${n}종목 정리 — 종목 목록과 최근 속보 | 뉴스매매`;
+    : `${kw} 관련주·테마주 ${n}종목 정리 — 관련 이유와 최근 속보 | 뉴스매매`;
   const description = `${kw} 관련주는 ${leadNames(members, 5)}${n > 5 ? " 등" : ""} ${n}개 종목입니다. ${kw} 테마주의 ${
-    SHOW_PRICES ? "종목별 1주일·1개월 등락률과 최근 관련 속보" : "전체 종목 목록과 최근 관련 속보"
+    SHOW_PRICES ? "종목별 1주일·1개월 등락률과 최근 관련 속보" : "종목마다 관련주인 이유와 최근 속보"
   }를 한 화면에 정리했습니다.`;
   return {
     title,
@@ -182,6 +184,7 @@ export default async function ThemeDetailPage({ params }) {
   const { kw, members, table } = v;
   const n = members.length;
   const us = usPeersOf(theme);
+  const note = themeNote(theme);
   const usNames = [...new Map(us.flatMap((t) => t.stocks).map((x) => [x.t, x.n])).values()];
 
   // [2026-12-04 고침] 속보 한 건의 테마는 항목 바깥(it.themes)이 아니라 첫 번째 종목에 붙어 저장됩니다.
@@ -228,8 +231,11 @@ export default async function ThemeDetailPage({ params }) {
     ? `최근 ${kw} 테마로 들어온 속보는 ${news.length}건입니다. 가장 최근 속보는 "${decodeEntities(news[0].title)}"입니다. 종목별 현재가와 등락률은 증권사 앱이나 네이버 증권에서 확인할 수 있습니다.`
     : `최근 ${kw} 테마로 들어온 속보는 없습니다. 새 속보가 들어오면 이 페이지와 홈의 실시간 속보에 함께 표시됩니다.`;
 
+  const why = members.filter((s) => note.r[s.code]).slice(0, 4).map((s) => `${s.name}(${note.r[s.code]})`).join(", ");
   const faq = [
+    ...(note.d ? [{ q: `${kw} 테마는 무엇인가요?`, a: note.d + (note.k ? ` 주로 ${note.k} 소식에 움직입니다.` : "") }] : []),
     { q: `${kw} 관련주에는 어떤 종목이 있나요?`, a: answerList },
+    ...(why ? [{ q: `왜 ${kw} 관련주로 묶이나요?`, a: `회사마다 이어지는 이유가 다릅니다. 예를 들어 ${why} 등입니다.` }] : []),
     { q: `${kw} 대장주는 어떤 종목인가요?`, a: answerLeader },
     SHOW_PRICES
       ? { q: `${kw} 테마주는 최근 얼마나 움직였나요?`, a: answerTrend }
@@ -297,6 +303,12 @@ export default async function ThemeDetailPage({ params }) {
             <strong>{kw} 관련주</strong>는 {leadNames(members, 6)}
             {n > 6 ? " 등" : ""} <strong>{n}개 종목</strong>입니다{marketText ? ` (${marketText})` : ""}.
           </p>
+          {note.d && <p className="stock-text">{note.d}</p>}
+          {note.k && (
+            <p className="stock-text" style={{ marginBottom: 0 }}>
+              <strong>이런 뉴스에 움직여요</strong> · {note.k}
+            </p>
+          )}
           {(v.avgW !== null || v.avgM !== null) && (
             <p className="stock-text">
               {v.baseDay ? `${v.baseDay} 종가 기준 ` : ""}
@@ -325,13 +337,14 @@ export default async function ThemeDetailPage({ params }) {
 
         <section className="panel stock-section">
           <h2 className="stock-h2">
-            {kw} 관련주 전체 목록
+            {kw} 관련주 전체 목록과 이유
           </h2>
           <div style={{ overflowX: "auto" }}>
-            <table className="stock-table">
+            <table className="stock-table theme-why">
               <thead>
                 <tr>
                   <th>종목</th>
+                  <th>관련주인 이유</th>
                   {SHOW_PRICES && <th style={numHead}>1주일</th>}
                   {SHOW_PRICES && <th style={numHead}>1개월</th>}
                 </tr>
@@ -348,6 +361,7 @@ export default async function ThemeDetailPage({ params }) {
                         <span className="mono">{s.code}</span> · {s.market}
                       </div>
                     </td>
+                    <td>{note.r[s.code] || "—"}</td>
                     {SHOW_PRICES && <td className={`mono ${dirClass(s.w)}`} style={numCell}>{pct(s.w)}</td>}
                     {SHOW_PRICES && <td className={`mono ${dirClass(s.m)}`} style={numCell}>{pct(s.m)}</td>}
                   </tr>
@@ -370,7 +384,7 @@ export default async function ThemeDetailPage({ params }) {
             {us.map((t) => (
               <div key={t.theme} className="us-group">
                 <h3>
-                  <Link href={`/themes?m=us&ut=${encodeURIComponent(t.theme)}`} prefetch={false}>
+                  <Link href={usThemePath(t.theme)} prefetch={false}>
                     {t.theme}
                   </Link>
                 </h3>

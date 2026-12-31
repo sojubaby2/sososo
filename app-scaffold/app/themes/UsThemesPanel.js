@@ -12,6 +12,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { loadUsThemes } from "../../lib/usThemesClient";
 import { SHOW_PRICES } from "../../lib/priceMode"; // [2026-12-30] 시세를 끈 동안: 종목명·티커만 보여 줌
+import { usThemePath } from "../../lib/slugify";
 import { ThemeShare } from "../../components/BriefShare";
 
 function Pct({ v }) {
@@ -77,7 +78,9 @@ export default function UsThemesPanel({ query, onPickKorean }) {
           <span style={{ color: "var(--ink-muted)", fontSize: 12 }}>{SHOW_PRICES ? "전일 미국 종가 기준 등락률" : `미국 ${t.stocks.length}종목`}</span>
           <ThemeShare data={{ title: t.etf ? t.theme : `${t.theme} 미국 관련주`, us: [{ theme: t.theme, stocks: t.stocks }], krThemes: t.kr }} />
         </div>
-        <p className="ust-desc">{t.desc}</p>
+        <p className="ust-desc">
+          {t.desc} · <a href={usThemePath(t.theme)}>{t.etf ? "상품" : "종목"}별 설명 보기</a>
+        </p>
         {t.kr.length > 0 && (
           <p className="ust-kr in-detail">
             <i>이어지는 한국 테마</i>

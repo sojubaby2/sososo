@@ -23,6 +23,7 @@
 // 어떤 종목이 있나: 테마 자료에 있는 종목(약 1,100개)은 사이트맵에 넣어 검색엔진에 알립니다.
 // 그 밖의 종목도 주소로 들어오면 보이지만, 정보가 적어서 검색 노출은 막아 둡니다(noindex).
 
+import { reasonOf } from "../../../lib/themeNotes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Header from "../../../components/Header";
@@ -304,14 +305,18 @@ export default async function StockPage({ params }) {
         {dir && (
           <section className="panel stock-section">
             <h2 className="stock-h2">속한 테마</h2>
-            <div className="chip-row">
+            {/* [2026-12-31] 테마 이름만 늘어놓던 것 → 테마마다 "왜 관련주인가" 한 줄을 같이(lib/themeNotes.json) */}
+            <ul className="stock-why">
               {dir.themes.map((t) => (
-                <Link key={t} className="chip" href={themePath(t)} prefetch={false}>
-                  <span className="dot theme" />
-                  {t}
-                </Link>
+                <li key={t}>
+                  <Link className="chip" href={themePath(t)} prefetch={false}>
+                    <span className="dot theme" />
+                    {t}
+                  </Link>
+                  {reasonOf(t, code) && <span>{reasonOf(t, code)}</span>}
+                </li>
               ))}
-            </div>
+            </ul>
             {peers.length > 0 && (
               <>
                 <h2 className="stock-h2">같은 테마 종목</h2>

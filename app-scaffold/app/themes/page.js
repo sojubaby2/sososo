@@ -32,7 +32,7 @@ const STOCK_COUNT = new Set(themeRows.map((r) => r.code)).size;
 const STOCK_TEXT = STOCK_COUNT.toLocaleString("ko-KR");
 
 const TITLE = `관련주 모음 · 테마주 모음 — ${THEME_COUNT}개 테마 ${STOCK_TEXT}종목 정리 | 뉴스매매`;
-const DESCRIPTION = `반도체·2차전지·로봇·바이오·방산 등 ${THEME_COUNT}개 테마의 관련주와 테마주 ${STOCK_TEXT}종목을 한곳에 모았습니다. 테마 이름으로 검색하면 관련주 목록과 오늘 나온 속보를 바로 볼 수 있습니다. 회원가입 없이 무료.`;
+const DESCRIPTION = `반도체·2차전지·로봇·바이오·방산 등 ${THEME_COUNT}개 테마의 관련주와 테마주 ${STOCK_TEXT}종목을 한곳에 모았습니다. 종목마다 관련주인 이유와 오늘 나온 속보까지 바로 볼 수 있습니다. 회원가입 없이 무료.`;
 
 export const metadata = {
   title: TITLE,

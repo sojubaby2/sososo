@@ -8,8 +8,10 @@
 //   · 미국 뉴스는 미국 종목이 앞, 국내 뉴스는 한국 종목이 앞(뉴스의 주인공이 먼저 보이게) — usFirst()
 //   list: [{ t: 티커, n: 이름, th: 미국 테마 }] — lib/usMatch.js 가 붙임
 
+import { usThemePath } from "../lib/slugify";
+
 export const usFirst = (n) => Boolean(n?.region);
-export const usHref = (s) => `/themes?m=us&ut=${encodeURIComponent(s.th)}`;
+export const usHref = (s) => usThemePath(s.th); // [2026-12-31] 미국 테마 전용 페이지로
 
 export default function UsChips({ list, className = "chip", mobile = false }) {
   if (!list?.length) return null;
