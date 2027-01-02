@@ -25,6 +25,7 @@ import { getRedis } from "../../../lib/redis";
 import { econResultOf } from "../../../lib/econEvents";
 // [2026-12-30 추가] 미국·해외 뉴스 — lib/usFeed.js(번역·관련주), lib/usMatch.js(미국 종목 찾기·[미국]/[해외] 구분)
 import { buildUsItem, cleanUsTitle, countUsPublished, isUsChannel, channelName } from "../../../lib/usFeed";
+import { sendToWar } from "../../../lib/warNews";
 import { findUsStocks, regionOf, withRegion } from "../../../lib/usMatch";
 import { recordRun, RUN_TELEGRAM, countIngest, logRejected } from "../../../lib/runStatus";
 import {
@@ -537,7 +538,9 @@ export async function POST(request) {
     }
     await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
     if (!built.ok || hasProfanity(built.item.title)) {
-      const reason = built.ok ? "제목에 비속어" : built.reason;
+      // [2027-01-02] 종목이 없어 버려질 전쟁·유가 뉴스는 전쟁 뉴스 쪽으로 넘겨 다시 봄(lib/warNews.js)
+      const toWar = !built.ok && /종목/.test(built.reason) && (await sendToWar(redis, { title: t, link, date }));
+      const reason = built.ok ? "제목에 비속어" : toWar ? "전쟁·유가 뉴스로 넘김" : built.reason;
       await logIngest({ stage: "제외", reason, title: t.slice(0, 80) });
       return Response.json({ published: false, reason });
     }
@@ -710,9 +713,10 @@ export async function POST(request) {
   }
   if (candidates.stockCount === 0) {
     await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
+    const toWar = await sendToWar(redis, { title, link: articleUrl, date }); // [2027-01-02]
     await logIngest({
       stage: "제외",
-      reason: "후보 종목 없음(AI 호출 안 함)",
+      reason: toWar ? "전쟁·유가 뉴스로 넘김" : "후보 종목 없음(AI 호출 안 함)",
       title: String(title).slice(0, 80),
     });
     return Response.json({ published: false, reason: "관련 종목 후보 없음" });
@@ -747,7 +751,8 @@ export async function POST(request) {
   await redis.set(key, "1", { ex: SEEN_TTL_SECONDS });
 
   if (matches.length === 0) {
-    await logIngest({ stage: "제외", reason: "관련 종목/테마 없음", title: String(title).slice(0, 80) });
+    const toWar = await sendToWar(redis, { title, link: articleUrl, date }); // [2027-01-02]
+    await logIngest({ stage: "제외", reason: toWar ? "전쟁·유가 뉴스로 넘김" : "관련 종목/테마 없음", title: String(title).slice(0, 80) });
     return Response.json({ published: false, reason: "관련 종목/테마 없음" });
   }
 

@@ -20,7 +20,7 @@ import { getRedis } from "../../../lib/redis";
 import { getStoredDayCount, getStoredDatesAscending, HISTORY_LOOKBACK_DAYS } from "../../../lib/priceHistory";
 import { RESULTS_CACHE_KEY, RESULTS_CACHE_TTL_SECONDS } from "../../../lib/patternsScan";
 import { getCachedDailyOutlook } from "../../../lib/dailyOutlook";
-import { readRun, RUN_OFFICIAL, RUN_POLL, RUN_TELEGRAM, RUN_DAILY_OUTLOOK, readIngestCounts, kstDayKey, readRejected, readAiCost, AI_STAGE_LABELS, USD_KRW } from "../../../lib/runStatus";
+import { readRun, RUN_OFFICIAL, RUN_WAR, RUN_POLL, RUN_TELEGRAM, RUN_DAILY_OUTLOOK, readIngestCounts, kstDayKey, readRejected, readAiCost, AI_STAGE_LABELS, USD_KRW } from "../../../lib/runStatus";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -164,6 +164,23 @@ export async function GET(request) {
     });
   } catch (err) {
     report.checks.push({ key: "us-official", label: "미국 공식 발표 수집", level: "red", error: String(err?.message || err) });
+  }
+
+  // ── [2027-01-02] 전쟁·공습·국제유가 뉴스 — lib/warNews.js, 10분마다 ──
+  try {
+    const run = await readRun(redis, RUN_WAR);
+    report.checks.push({
+      key: "war-news",
+      label: "전쟁·유가 뉴스 수집",
+      level: !run || run.failed || run.error ? "warn" : level(minutesAgo(run.at), 40, 180),
+      latestAt: run?.at || null,
+      minutesAgo: minutesAgo(run?.at),
+      lastError: run?.error || (run?.failed ? (run.errors || []).join(" / ") : null),
+      detail: run || null,
+      hint: "10분마다 돌고, 새 소식이 있을 때만 올립니다. 새 사건이 없으면 published가 0인 것이 정상입니다.",
+    });
+  } catch (err) {
+    report.checks.push({ key: "war-news", label: "전쟁·유가 뉴스 수집", level: "red", error: String(err?.message || err) });
   }
 
   // ── 3) 30분 자동 작업(/api/poll) ────────────────────────────────

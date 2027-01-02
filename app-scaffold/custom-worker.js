@@ -61,6 +61,13 @@ export default {
           .then((r) => r.text())
           .catch(() => null)
       );
+      // [2027-01-02 추가] 전쟁·공습·국제유가 뉴스도 같은 10분 예약에 얹음(lib/warNews.js)
+      ctx.waitUntil(
+        handler
+          .fetch(new Request(`https://newsmeme.co.kr/api/war-news?secret=${encodeURIComponent(env.CRON_SECRET || "")}`), env, ctx)
+          .then((r) => r.text())
+          .catch(() => null)
+      );
       return;
     }
     if (isPatternsCron(event.cron)) {

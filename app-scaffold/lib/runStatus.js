@@ -28,6 +28,7 @@ const TTL_SECONDS = 60 * 60 * 24 * 14;
 export const RUN_POLL = "poll";
 export const RUN_TELEGRAM = "telegram";
 export const RUN_DAILY_OUTLOOK = "daily-outlook";
+export const RUN_WAR = "war-news"; // [2027-01-02] 전쟁·공습·국제유가 뉴스(lib/warNews.js)
 export const RUN_OFFICIAL = "us-official"; // [2026-12-31] 연준·SEC·FDA 공식 발표(lib/usOfficial.js)
 
 // [2026-09-22] 마감시황(RUN_DAILY_REVIEW)은 기능 자체를 없애면서 같이 뺐습니다.
@@ -137,7 +138,9 @@ export const USD_KRW = 1450;
 const PRICE_PER_MTOK = { in: 1, out: 5, cw: 2, cr: 0.1 }; // Haiku 4.5
 // [2026-10-29 추가] Haiku 5.5 가격(프롬프트 10만 토큰 이하) — 단계 이름이 "55"로 끝나면 이 값으로 계산(lib/claude.js)
 const PRICE_PER_MTOK_55 = { in: 0.1, out: 0.5, cw: 0.2, cr: 0.01 };
-const BASE_LABELS = { filter: "재료성 판단", match: "종목 매칭", premarket: "장전 브리핑", outlook: "오늘의 전망", review: "마감시황 글", matchApi: "매칭 API" };
+const BASE_LABELS = {
+  usnews: "해외뉴스 번역·선별",
+  warnews: "전쟁·유가 뉴스 선별", filter: "재료성 판단", match: "종목 매칭", premarket: "장전 브리핑", outlook: "오늘의 전망", review: "마감시황 글", matchApi: "매칭 API" };
 export const AI_STAGE_LABELS = Object.fromEntries(
   Object.entries(BASE_LABELS).flatMap(([k, v]) => [
     [`${k}55`, v],

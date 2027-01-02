@@ -126,7 +126,9 @@ export default function DisclaimerPage() {
           <h2 style={h2Style}>9. 저작권</h2>
           <p style={pStyle}>
             기사 제목과 요약은 해당 언론사에 저작권이 있으며, 이 사이트는 출처를 밝히고 원문으로 연결되는
-            링크를 함께 제공합니다. 칼럼을 비롯해 운영자가 직접 작성한 글의 저작권은 운영자에게 있습니다.
+            링크를 함께 제공합니다. 전쟁·국제유가 관련 기사 목록은{" "}
+            <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">GDELT Project</a>의
+            공개 자료를 이용합니다. 칼럼을 비롯해 운영자가 직접 작성한 글의 저작권은 운영자에게 있습니다.
           </p>
 
           <h2 style={h2Style}>10. 문의</h2>
@@ -137,7 +139,7 @@ export default function DisclaimerPage() {
 
           <p style={{ marginTop: 36, paddingTop: 20, borderTop: "1px solid var(--border)", fontSize: 13 }}>
             이 면책조항은 사이트의 기능이 바뀌거나 관련 제도가 변경될 경우 사전 고지 없이 수정될 수 있습니다.
-            최종 개정일: 2026년 10월 14일
+            최종 개정일: 2027년 1월 2일
           </p>
         </div>
       </main>
